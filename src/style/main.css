@@ -649,30 +649,36 @@ div.commandLineWarnings p i.icon-exclamation-sign {
 
 div.reactCommandView p.commandLine {
   position: relative;
-  padding-right: 92px;
+  padding-right: 36px;
 }
 
 p.commandLine span.icons {
   position: absolute;
   top: 0;
   right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  min-width: 24px;
+  box-sizing: border-box;
 }
 
 p.commandLine span.icons i:last-child {
-  margin-right: 5px;
+  margin-right: 0;
 }
 
 p.commandLine span.icons i:first-child {
-  margin-left: 5px;
+  margin-left: 0;
 }
 
 div.reactCommandView p.commandLine span.icons i:first-child {
-  margin-left: 4px;
-  position: relative;
-  left: 1px;
+  margin-left: 0;
+  position: static;
 }
 
 p.commandLine span.icons i {
+  display: none;
   opacity: 0;
   line-height: 1em;
 }
@@ -682,6 +688,7 @@ p.commandLine.error span.icons i.icon-exclamation-sign,
 p.commandLine.warning span.icons i.icon-exclamation-sign,
 p.commandLine.processing span.icons i.icon-retweet,
 p.commandLine.finished span.icons i.icon-check {
+  display: inline-block;
   opacity: 1;
 }
 

@@ -214,7 +214,19 @@ class VisBranch extends VisBase {
     }
   }
 
+  getLayoutOverride() {
+    var overrides = this.gitVisuals && this.gitVisuals._branchLayoutOverrides;
+    if (!overrides) {
+      return null;
+    }
+    return overrides[this.getCommitID()] || null;
+  }
+
   getArrowTransform() {
+    var ov = this.getLayoutOverride();
+    if (ov && (ov.arrowMode === 'vertical' || ov.arrowMode === 'none')) {
+      return '';
+    }
     var effFlip = (this.getTextPosition().x < this.getCommitPosition().x) ? -1 : 1;
     if (effFlip === 1) {
       return 't-2,-20R-35';
@@ -288,6 +300,15 @@ class VisBranch extends VisBase {
   }
 
   getTextPosition() {
+    var ov = this.getLayoutOverride();
+    if (ov) {
+      var ovIdx = Math.max(0, this.getBranchStackIndex());
+      return {
+        x: ov.x,
+        y: ov.y + ovIdx * (ov.stepY || GRAPHICS.multiBranchY)
+      };
+    }
+
     var pos = this.getCommitPosition();
     var f = this.get('flip');
     var baseX = pos.x + f * this.get('offsetX');
@@ -366,6 +387,10 @@ class VisBranch extends VisBase {
   }
 
   getRectPosition() {
+    var ov = this.getLayoutOverride();
+    if (ov && (this.get('isHead') || this.getBranchStackIndex() === 0)) {
+      return { x: ov.rectX, y: ov.rectY };
+    }
     var pos = this.getTextPosition();
     var f = (this.getTextPosition().x < this.getCommitPosition().x) ? -1 : 1;
 
@@ -378,15 +403,30 @@ class VisBranch extends VisBase {
   }
 
   getArrowPath() {
+    var ov = this.getLayoutOverride();
+    var toStringCoords = function(pos) {
+      return String(Math.round(pos.x)) + ',' + String(Math.round(pos.y));
+    };
+    if (ov && ov.arrowMode === 'none') {
+      var p = this.getCommitPosition();
+      return 'M' + toStringCoords(p) + ' z';
+    }
+    if (ov && ov.arrowMode === 'vertical') {
+      var cp = this.getCommitPosition();
+      var r = GRAPHICS.nodeRadius;
+      var dir = (ov.side === 'above') ? -1 : 1;
+      var tip = { x: cp.x, y: cp.y + dir * (r - 2) };
+      var baseY = cp.y + dir * (r + 12);
+      return 'M' + toStringCoords(tip) +
+        ' L' + toStringCoords({ x: cp.x - 8, y: baseY }) +
+        ' L' + toStringCoords({ x: cp.x + 8, y: baseY }) + ' z';
+    }
     // should make these util functions...
     var offset2d = function(pos, x, y) {
       return {
         x: pos.x + x,
         y: pos.y + y
       };
-    };
-    var toStringCoords = function(pos) {
-      return String(Math.round(pos.x)) + ',' + String(Math.round(pos.y));
     };
     var f = (this.getTextPosition().x < this.getCommitPosition().x) ? -1 : 1;
 
@@ -428,9 +468,28 @@ class VisBranch extends VisBase {
   }
 
   getTextSize() {
+    var measureNode = function(node) {
+      if (!node) {
+        return { w: 0, h: 0 };
+      }
+      // getBBox() stays in SVG user units even when an outer iframe applies
+      // transform: scale(); fall back to getBoundingClientRect() otherwise.
+      if (typeof node.getBBox === 'function') {
+        try {
+          var bbox = node.getBBox();
+          if (bbox && bbox.width > 0) {
+            return { w: bbox.width, h: bbox.height };
+          }
+        } catch (e) {
+          // ignore unmounted SVG nodes
+        }
+      }
+      var rect = node.getBoundingClientRect();
+      return { w: rect.width, h: rect.height };
+    };
     var getTextWidth = function(visBranch) {
       var textNode = (visBranch.get('text')) ? visBranch.get('text').node : null;
-      return (textNode === null) ? 0 : textNode.getBoundingClientRect().width;
+      return measureNode(textNode).w;
     };
 
     var firefoxFix = function(obj) {
@@ -440,12 +499,12 @@ class VisBranch extends VisBase {
     };
 
     var textNode = this.get('text').node;
+    var selfSize = measureNode(textNode);
     if (this.get('isHead')) {
       // HEAD is a special case
-      var size = textNode.getBoundingClientRect();
       return firefoxFix({
-        w: size.width,
-        h: size.height
+        w: selfSize.w,
+        h: selfSize.h
       });
     }
 
@@ -458,7 +517,7 @@ class VisBranch extends VisBase {
 
     return firefoxFix({
       w: maxWidth,
-      h: textNode.getBoundingClientRect().height,
+      h: selfSize.h,
     });
   }
 
