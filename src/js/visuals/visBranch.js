@@ -308,13 +308,17 @@ class VisBranch extends VisBase {
       }
 
       // Clamp label strictly inside its own half-pane (local vs origin).
+      var levelBlob = this.gitVisuals.getLevelBlob ? this.gitVisuals.getLevelBlob() : {};
+      var isHorizontal = levelBlob.direccion === 'horizontal';
       if (paper && paper.width) {
         var paneMinX = 4;
         var paneMaxX = paper.width - 4;
-        if (this.gitEngine.hasOrigin()) {
-          paneMaxX = paper.width * 0.5 - 6;
-        } else if (this.gitEngine.isOrigin()) {
-          paneMinX = paper.width * 0.5 + 6;
+        if (!isHorizontal) {
+          if (this.gitEngine.hasOrigin()) {
+            paneMaxX = paper.width * 0.5 - 6;
+          } else if (this.gitEngine.isOrigin()) {
+            paneMinX = paper.width * 0.5 + 6;
+          }
         }
         // If flipped side overflows its pane, try the opposite side of the commit.
         var overflows = (baseX - halfBox < paneMinX) || (baseX + halfBox > paneMaxX);
@@ -339,6 +343,13 @@ class VisBranch extends VisBase {
       if (paper && paper.height) {
         var minY = halfH + 4;
         var maxY = paper.height - halfH - 4;
+        if (isHorizontal) {
+          if (this.gitEngine.hasOrigin()) {
+            maxY = paper.height * 0.5 - halfH - 6;
+          } else if (this.gitEngine.isOrigin()) {
+            minY = paper.height * 0.5 + halfH + 26;
+          }
+        }
         if (baseY < minY) {
           baseY = minY;
         }

@@ -54,18 +54,34 @@ class VisEdge extends VisBase {
     // is M(move abs) C (curve to) (control point 1) (control point 2) (final point)
     // the control points have to be __below__ to get the curve starting off straight.
 
+    var levelBlob = (this.gitVisuals && typeof this.gitVisuals.getLevelBlob === 'function')
+      ? this.gitVisuals.getLevelBlob()
+      : {};
+    var isHorizontal = levelBlob.direccion === 'horizontal';
     var flipFactor = (GlobalStateStore.getFlipTreeY()) ? -1 : 1;
     var coords = function(pos) {
       return String(Math.round(pos.x)) + ',' + String(Math.round(pos.y));
     };
     var offset = function(pos, dir, delta) {
       delta = delta || GRAPHICS.curveControlPointOffset;
+      if (isHorizontal) {
+        return {
+          x: pos.x + flipFactor * delta * dir,
+          y: pos.y
+        };
+      }
       return {
         x: pos.x,
         y: pos.y + flipFactor * delta * dir
       };
     };
     var offset2d = function(pos, x, y) {
+      if (isHorizontal) {
+        return {
+          x: pos.x + flipFactor * y,
+          y: pos.y + x
+        };
+      }
       return {
         x: pos.x + x,
         y: pos.y + flipFactor * y

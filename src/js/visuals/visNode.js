@@ -487,13 +487,19 @@ class VisNode extends VisBase {
     var bounds = null;
     var paper = this.gitVisuals && this.gitVisuals.paper;
     var engine = this.gitEngine || (this.gitVisuals && this.gitVisuals.gitEngine);
+    var levelBlob = (this.gitVisuals && typeof this.gitVisuals.getLevelBlob === 'function')
+      ? this.gitVisuals.getLevelBlob()
+      : {};
+    var isHorizontal = levelBlob.direccion === 'horizontal';
     if (paper && paper.width && engine) {
       var minX = 4;
       var maxX = paper.width - 4;
-      if (engine.hasOrigin && engine.hasOrigin()) {
-        maxX = paper.width * 0.5 - 6;
-      } else if (engine.isOrigin && engine.isOrigin()) {
-        minX = paper.width * 0.5 + 6;
+      if (!isHorizontal) {
+        if (engine.hasOrigin && engine.hasOrigin()) {
+          maxX = paper.width * 0.5 - 6;
+        } else if (engine.isOrigin && engine.isOrigin()) {
+          minX = paper.width * 0.5 + 6;
+        }
       }
       bounds = { minX: minX, maxX: maxX };
     }
