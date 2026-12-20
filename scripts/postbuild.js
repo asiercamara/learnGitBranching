@@ -10,15 +10,13 @@ const { cpSync, existsSync } = require('fs');
 const { basename, join } = require('path');
 
 const buildDir = join(__dirname, '..', 'build');
-const excludedAssets = new Set(['biteRead.png', 'waitingFor.png']);
+const excludedAssets = new Set(['biteRead.png', 'waitingFor.png', 'font', 'webfonts']);
 
-for (const dir of ['assets', 'generatedDocs']) {
-  const srcDir = join(__dirname, '..', dir);
-  if (existsSync(srcDir)) {
-    cpSync(srcDir, join(buildDir, dir), {
-      recursive: true,
-      filter: (src) => dir !== 'assets' || !excludedAssets.has(basename(src)),
-    });
-    console.log(`Copied ${dir}/ into build/`);
-  }
+const assetsSrc = join(__dirname, '..', 'assets');
+if (existsSync(assetsSrc)) {
+  cpSync(assetsSrc, join(buildDir, 'assets'), {
+    recursive: true,
+    filter: (src) => !excludedAssets.has(basename(src)),
+  });
+  console.log('Copied assets/ into build/');
 }

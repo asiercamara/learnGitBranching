@@ -290,6 +290,7 @@ var commandConfig = {
 
   fakeTeamwork: {
     regex: /^git +fakeTeamwork($|\s)/,
+    descriptionKey: 'command-description-fakeTeamwork',
     execute: function(engine, command) {
       var generalArgs = command.getGeneralArgs();
       if (!engine.hasOrigin()) {
@@ -684,6 +685,7 @@ var commandConfig = {
 
   mergeMR: {
     regex: /^git +merge[MP]R($|\s)/,
+    descriptionKey: 'command-description-mergeMR',
     options: ['--delete-after-merge'],
     execute: function(engine, command) {
       var generalArgs = command.getGeneralArgs();

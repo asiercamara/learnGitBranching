@@ -181,7 +181,7 @@
           <%= command.replace(' --aboveAll', '') %>
         </p>
         <p class="transitionOpacity" target="reset">
-            Reset Animation
+            <%- resetButtonText %>
         </p>
       </div>
 
@@ -307,16 +307,15 @@
   <script type="text/html" id="interactive-rebase-template">
     <div class="iRebaseDialog wrapper transitionAllSlow">
       <p>
-        Rebasing <%= num %> Commits
+        <%- headingText %>
       </p>
       <% if (solutionOrder && solutionOrder.length) { %>
         <p class="solutionText">
-          For the solution, order the commits as
-            <%= solutionOrder.join(', ') %>. You may need to omit or pick commits.
+          <%- solutionText %>
         </p>
       <% } %>
       <p class="helperText">
-        (Drag and drop to re-order. Toggle the "Omit/Pick" button to omit or re-add a commit)
+        <%- helperText %>
       </p>
       <div class="entryHolders">
         <ul class="rebaseEntries">
@@ -332,22 +331,22 @@
   <script type="text/html" id="left-right-template">
     <% if (!showLeft && lastNav ) { %>
       <div class="box right">
-        <button class="noStyle"><i aria-hidden="true" class="icon-ok exit"></i><span class="visuallyHidden hoverLabel">OK</span></button>
+        <button class="noStyle"><i aria-hidden="true" class="icon-ok exit"></i><span class="visuallyHidden hoverLabel"><%- okText %></span></button>
       </div>
     <% } else { %>
       <% if (showLeft) { %>
         <div class="box left">
-          <button class="noStyle"><i aria-hidden="true" class="icon-circle-arrow-left"></i><span class="visuallyHidden hoverLabel">Back</span></button>
+          <button class="noStyle"><i aria-hidden="true" class="icon-circle-arrow-left"></i><span class="visuallyHidden hoverLabel"><%- backText %></span></button>
       <% } else { %>
         <div class="box exit">
-          <button class="noStyle"><i aria-hidden="true" class="icon-signout"></i><span class="visuallyHidden hoverLabel">Close</span></button>
+          <button class="noStyle"><i aria-hidden="true" class="icon-signout"></i><span class="visuallyHidden hoverLabel"><%- closeText %></span></button>
       <% } %>
       </div>
       <div class="box right">
         <% if (!lastNav) { %>
-          <button class="noStyle"><i aria-hidden="true" class="icon-circle-arrow-right"></i><span class="visuallyHidden hoverLabel">Next</span></button>
+          <button class="noStyle"><i aria-hidden="true" class="icon-circle-arrow-right"></i><span class="visuallyHidden hoverLabel"><%- nextText %></span></button>
         <% } else { %>
-          <button class="noStyle"><i aria-hidden="true"  class="icon-ok"></i><span class="visuallyHidden hoverLabel">OK</span></button>
+          <button class="noStyle"><i aria-hidden="true"  class="icon-ok"></i><span class="visuallyHidden hoverLabel"><%- okText %></span></button>
         <% } %>
       </div>
     <% } %>
@@ -375,10 +374,10 @@
         </span>
         <button id="toggleButton" class="noStyle uiButton uiButtonPink">
           <span class="showWhenPicked">
-            Click to Drop/Omit
+            <%- dropText %>
           </span>
           <span class="showWhenNotPicked">
-            Click to Include/Pick
+            <%- pickText %>
           </span>
         </button>
       </div>

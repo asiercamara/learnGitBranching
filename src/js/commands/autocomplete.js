@@ -7,6 +7,17 @@ const INTERNAL_FLAGS = new Set([
   '--aboveAll',
 ]);
 
+// Flags recognized by the parser that always throw unsupported errors in LGB.
+const UNSUPPORTED_CMD_FLAGS = {
+  reset: new Set(['--soft']),
+};
+
+function isFlagExcluded(cmd, flag) {
+  if (INTERNAL_FLAGS.has(flag)) return true;
+  const unsupported = UNSUPPORTED_CMD_FLAGS[cmd];
+  return Boolean(unsupported && unsupported.has(flag));
+}
+
 // Shown in #shadow after `git <cmd> ` (never inserted on Tab or Enter).
 const SYNTAX_HINTS = {
   commit: '[-a] [-m "mensaje"] [--amend]',
@@ -15,8 +26,8 @@ const SYNTAX_HINTS = {
   switch: '[-c <nueva-rama>] [-d] <rama | commit>',
   checkout: '[-b <nueva-rama>] <rama | commit>',
   merge: '[--no-ff | --squash] <rama>',
-  rebase: '[-i] [--onto <base>] <rama> [<destino>]',
-  reset: '[--soft | --hard] <commit | ref>',
+  rebase: '[-i] [--onto <nueva-base>] <base> [<rama>]',
+  reset: '[--hard] <commit | ref>',
   revert: '<commit>...',
   tag: '<nombre> [<commit>] | -d <tag>',
   describe: '<commit | ref>',
@@ -28,7 +39,7 @@ const SYNTAX_HINTS = {
   fetch: '[origin] [<origen>:<destino>]',
   pull: '[--rebase] [origin] [<origen>:<destino>]',
   push: '[--force] [origin] [<origen>:<destino>]',
-  mergeMR: '[--delete-after-merge] <rama>',
+  mergeMR: '[--delete-after-merge] <origen> <destino>',
   fakeTeamwork: '[rama] [cantidad]',
   remote: '[-v]',
 };
@@ -62,6 +73,7 @@ const FLAG_VALUE_HINTS = {
     '--move': '<actual> <nueva>',
     '-u': 'o/<rama> [<rama-local>]',
     '--set-upstream-to': 'o/<rama> [<rama-local>]',
+    '--contains': '<commit>',
   },
   tag: {
     '-d': '<tag>',
@@ -110,11 +122,37 @@ const FLAGS_TAKING_VALUE = new Set([
   '-S',
 ]);
 
+const COMMANDS_REQUIRING_ARG = new Set([
+  'merge',
+  'mergeMR',
+  'rebase',
+  'reset',
+  'restore',
+  'switch',
+  'checkout',
+]);
+
 function flagTakesValue(cmd, flag) {
-  if (cmd === 'switch' && (flag === '-d' || flag === '--detach')) return true;
+  if (cmd === 'switch' && (flag === '-d' || flag === '--detach' || flag === '-t' || flag === '--track')) {
+    return true;
+  }
+  if (cmd === 'branch' && (flag === '-m' || flag === '-M' || flag === '--move' || flag === '-f' || flag === '--force')) {
+    return true;
+  }
   if (cmd === 'push' && (flag === '-d' || flag === '--delete')) return true;
   if (cmd === 'tag' && (flag === '-d' || flag === '--delete')) return true;
   return FLAGS_TAKING_VALUE.has(flag);
+}
+
+function getFlagAliases(cmd, flag, optionSpecs) {
+  const gitSpecs = optionSpecs && optionSpecs.git && optionSpecs.git[cmd];
+  if (Array.isArray(gitSpecs)) {
+    const found = gitSpecs.find(spec => Array.isArray(spec.names) && spec.names.includes(flag));
+    if (found) {
+      return found.names.filter(n => !isFlagExcluded(cmd, n));
+    }
+  }
+  return [flag];
 }
 
 function getDisplayFlags(cmd, optionMap, optionSpecs) {
@@ -122,7 +160,7 @@ function getDisplayFlags(cmd, optionMap, optionSpecs) {
   if (Array.isArray(gitSpecs) && gitSpecs.length) {
     return gitSpecs
       .map(spec => {
-        const names = (spec.names || []).filter(n => !INTERNAL_FLAGS.has(n));
+        const names = (spec.names || []).filter(n => !isFlagExcluded(cmd, n));
         if (!names.length) return null;
         // Prefer the longest (most readable) alias, e.g. `--amend` or `--message`.
         return names.reduce((best, curr) => (curr.length > best.length ? curr : best), names[0]);
@@ -152,9 +190,18 @@ function getCommandForSyntaxBar(lastCommand, optionMap, optionSpecs) {
 
   const parsed = parseGitSubcommand(lastCommand, optionMap);
   const tokens = parsed ? parsed.tokens : [];
-  const usedFlags = tokens.filter(t => t.startsWith('-'));
+  const rawUsedFlags = tokens.filter(t => t.startsWith('-'));
   const allFlags = getFlagCandidates(cmd, optionMap);
   const displayFlags = getDisplayFlags(cmd, optionMap, optionSpecs);
+  const usedFlags = unique(rawUsedFlags.slice());
+  if (optionSpecs && optionSpecs.git && Array.isArray(optionSpecs.git[cmd])) {
+    for (const displayFlag of displayFlags) {
+      const aliases = getFlagAliases(cmd, displayFlag, optionSpecs);
+      if (aliases.some(alias => rawUsedFlags.includes(alias)) && !usedFlags.includes(displayFlag)) {
+        usedFlags.push(displayFlag);
+      }
+    }
+  }
 
   return {
     cmd,
@@ -170,7 +217,7 @@ function getCommandForSyntaxBar(lastCommand, optionMap, optionSpecs) {
   };
 }
 
-function appendFlagToCommand(value, cmd, flag) {
+function appendFlagToCommand(value, cmd, flag, optionSpecs) {
   const parts = (value || '').split(';');
   const lastRaw = parts[parts.length - 1];
   const prefix = parts.length > 1 ? parts.slice(0, -1).join(';') + ';' : '';
@@ -178,10 +225,14 @@ function appendFlagToCommand(value, cmd, flag) {
   const lead = leadingSpace ? leadingSpace[0] : '';
   const last = lastRaw.replace(/^\s+/, '').replace(/\s\s+/g, ' ');
   const tokens = last.trim() ? last.trim().split(/\s+/) : [];
-  if (tokens.includes(flag)) {
+  const aliases = getFlagAliases(cmd, flag, optionSpecs);
+  if (aliases.some(alias => tokens.includes(alias))) {
     return value;
   }
-  const suffix = flagTakesValue(cmd, flag) ? ' ' : '';
+  const hasPositionalArg = tokens.slice(2).some(t => !t.startsWith('-'));
+  const needsSpace = flagTakesValue(cmd, flag) ||
+    (COMMANDS_REQUIRING_ARG.has(cmd) && !hasPositionalArg);
+  const suffix = needsSpace ? ' ' : '';
   const separator = /\s$/.test(last) ? '' : ' ';
   return prefix + lead + last + separator + flag + suffix;
 }
@@ -239,7 +290,7 @@ function getFlagCandidates(cmd, optionMap) {
   const gitOptions = optionMap && optionMap.git && optionMap.git[cmd];
   if (!gitOptions) return [];
 
-  const flags = Object.keys(gitOptions).filter(flag => !INTERNAL_FLAGS.has(flag));
+  const flags = Object.keys(gitOptions).filter(flag => !isFlagExcluded(cmd, flag));
   // Prefer long flags first (more self-explanatory in shadow hints), then short flags.
   return flags.sort((a, b) => {
     const aLong = a.startsWith('--') ? 0 : 1;
@@ -278,6 +329,9 @@ function getArgCandidates(parsed, context) {
       return unique(localBranches.concat(remoteBranches, tags));
 
     case 'branch':
+      if (parsed.prevToken === '--contains') {
+        return unique(commits.concat(tags, localBranches));
+      }
       if (parsed.prevToken === '-u' || parsed.prevToken === '--set-upstream-to') {
         return unique(remoteBranches);
       }

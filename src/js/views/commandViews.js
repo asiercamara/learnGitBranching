@@ -540,6 +540,10 @@ class CommandPromptView {
   }
 
   addToCommandHistory(value) {
+    if (/^import(Level|Tree)Now\b/.test(value)) {
+      return;
+    }
+
     // we should add the command to our local storage history
     // if it's not a blank line and this is a new command...
     // or if we edited the command in place in history

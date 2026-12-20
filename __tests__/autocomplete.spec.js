@@ -120,4 +120,26 @@ describe('autocomplete helper', function() {
     expect(autocomplete.appendFlagToCommand('git switch main; git commit', 'commit', '-a'))
       .toBe('git switch main; git commit -a');
   });
+
+  it('excludes unsupported flags, fixes hints, handles aliases, and spaces positional commands', function() {
+    var optionSpecs = Commands.commands.getOptionSpecs();
+    var resetFlags = complete('git reset --');
+    expect(resetFlags.matches).not.toContain('--soft');
+    expect(resetFlags.matches).toContain('--hard');
+
+    var resetInfo = autocomplete.getCommandForSyntaxBar('git reset ', optionMap, optionSpecs);
+    expect(resetInfo.displayFlags).not.toContain('--soft');
+    expect(resetInfo.syntax).toBe('[--hard] <commit | ref>');
+
+    expect(autocomplete.SYNTAX_HINTS.rebase).toBe('[-i] [--onto <nueva-base>] <base> [<rama>]');
+    expect(autocomplete.SYNTAX_HINTS.mergeMR).toBe('[--delete-after-merge] <origen> <destino>');
+
+    var commitMsgInfo = autocomplete.getCommandForSyntaxBar('git commit -m "hola"', optionMap, optionSpecs);
+    expect(commitMsgInfo.usedFlags).toContain('--message');
+
+    expect(autocomplete.appendFlagToCommand('git commit -m "hola"', 'commit', '--message', optionSpecs))
+      .toBe('git commit -m "hola"');
+    expect(autocomplete.appendFlagToCommand('git merge ', 'merge', '--no-ff', optionSpecs))
+      .toBe('git merge --no-ff ');
+  });
 });

@@ -154,7 +154,12 @@ class CommandSyntaxBar extends React.Component {
   }
 
   _appendFlag(cmd, flag) {
-    var next = autocomplete.appendFlagToCommand(this.state.value, cmd, flag);
+    var next = autocomplete.appendFlagToCommand(
+      this.state.value,
+      cmd,
+      flag,
+      Commands.commands.getOptionSpecs()
+    );
     Main.getEvents().trigger('commandBox_setText', next);
   }
 
@@ -173,6 +178,10 @@ class CommandSyntaxBar extends React.Component {
   }
 
   render() {
+    if (typeof document !== 'undefined' && document.body && document.body.classList.contains('hgMode')) {
+      return null;
+    }
+
     var labels = getLabels();
     var optionMap = Commands.commands.getOptionMap();
     var optionSpecs = Commands.commands.getOptionSpecs();

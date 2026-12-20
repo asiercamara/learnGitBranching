@@ -15,7 +15,8 @@ var pendingLocaleLoads = {};
 
 var fallbackMap = {
   'zh_TW': 'zh_CN',
-  'es_MX': 'es_ES'
+  'es_MX': 'es_ES',
+  'es_AR': 'es_ES'
 };
 
 function hasKey(key) {
@@ -120,11 +121,50 @@ var str = exports.str = function(key, params) {
   );
 };
 
+var resolveLevelField = function(obj, key, overrideLocale) {
+  if (!obj || obj[key] === undefined || obj[key] === null) {
+    return { value: null, fallback: false };
+  }
+  var field = obj[key];
+  if (typeof field === 'string') {
+    return { value: field, fallback: false };
+  }
+  if (typeof field !== 'object') {
+    return { value: null, fallback: false };
+  }
+
+  var locale = overrideLocale || LocaleStore.getLocale();
+  if (field[locale] !== undefined && field[locale] !== null) {
+    return { value: field[locale], fallback: false };
+  }
+  var mappedLocale = fallbackMap[locale];
+  if (mappedLocale && field[mappedLocale] !== undefined && field[mappedLocale] !== null) {
+    return { value: field[mappedLocale], fallback: false };
+  }
+
+  var defaultLocale = getDefaultLocale();
+  if (field[defaultLocale] !== undefined && field[defaultLocale] !== null) {
+    return { value: field[defaultLocale], fallback: true };
+  }
+  if (field.es_ES !== undefined && field.es_ES !== null) {
+    return { value: field.es_ES, fallback: true };
+  }
+  var keys = Object.keys(field);
+  if (keys.length && field[keys[0]] !== undefined && field[keys[0]] !== null) {
+    return { value: field[keys[0]], fallback: true };
+  }
+  return { value: null, fallback: false };
+};
+
 var getIntlKey = exports.getIntlKey = function(obj, key, overrideLocale) {
   if (!obj || !obj[key]) {
     throw new Error('that key ' + key + ' doesn\'t exist in this blob ' + obj);
   }
-  if (!obj[key][getDefaultLocale()]) {
+  var locale = overrideLocale || LocaleStore.getLocale();
+  var mappedLocale = fallbackMap[locale];
+  var hasActiveOrMapped = obj[key][locale] !== undefined ||
+    (mappedLocale && obj[key][mappedLocale] !== undefined);
+  if (!obj[key][getDefaultLocale()] && !hasActiveOrMapped) {
     console.warn(
       'WARNING!! This blob does not have intl support:',
       obj,
@@ -133,8 +173,13 @@ var getIntlKey = exports.getIntlKey = function(obj, key, overrideLocale) {
     );
   }
 
-  var locale = overrideLocale || LocaleStore.getLocale();
-  return obj[key][locale];
+  if (obj[key][locale] !== undefined) {
+    return obj[key][locale];
+  }
+  if (mappedLocale && obj[key][mappedLocale] !== undefined) {
+    return obj[key][mappedLocale];
+  }
+  return undefined;
 };
 
 exports.getDialog = function(obj) {
@@ -142,36 +187,62 @@ exports.getDialog = function(obj) {
 };
 
 exports.getHint = function(level) {
-  if (!getIntlKey(level, 'hint')) {
-    return getIntlKey(level, 'hint', getDefaultLocale()) + ' -- ' + str('error-untranslated');
+  if (!level || !level.hint) {
+    return '';
   }
-  return getIntlKey(level, 'hint');
+  var resolved = resolveLevelField(level, 'hint');
+  if (!resolved.value) {
+    return '';
+  }
+  if (resolved.fallback) {
+    return resolved.value + ' -- ' + str('error-untranslated');
+  }
+  return resolved.value;
 };
 
 exports.getName = function(level) {
-  if (!getIntlKey(level, 'name')) {
-    return getIntlKey(level, 'name', getDefaultLocale()) + ' -- ' + str('error-untranslated');
+  if (!level || !level.name) {
+    return (level && level.id) || '';
   }
-  return getIntlKey(level, 'name');
+  var resolved = resolveLevelField(level, 'name');
+  if (!resolved.value) {
+    return (level && level.id) || '';
+  }
+  if (resolved.fallback) {
+    return resolved.value + ' -- ' + str('error-untranslated');
+  }
+  return resolved.value;
 };
 
 exports.getStartDialog = function(level) {
-  var startDialog = getIntlKey(level, 'startDialog');
-  if (startDialog) { return startDialog; }
+  if (!level || !level.startDialog) {
+    return null;
+  }
+  if (Array.isArray(level.startDialog.childViews)) {
+    return level.startDialog;
+  }
+  var resolved = resolveLevelField(level, 'startDialog');
+  if (resolved.value && !resolved.fallback) {
+    return resolved.value;
+  }
 
   // this level translation isn't supported yet, so lets add
-  // an alert to the front and give the english version.
+  // an alert to the front and give the available version.
   var errorAlert = {
     type: 'ModalAlert',
     options: {
       markdown: str('error-untranslated')
     }
   };
-  var startCopy = Object.assign(
-    {},
-    level.startDialog[getDefaultLocale()] || level.startDialog
-  );
-  startCopy.childViews.unshift(errorAlert);
+  var fallbackDialog = resolved.value ||
+    level.startDialog[getDefaultLocale()] ||
+    level.startDialog;
+  var startCopy = Object.assign({}, fallbackDialog);
+  if (Array.isArray(fallbackDialog.childViews)) {
+    startCopy.childViews = [errorAlert].concat(fallbackDialog.childViews);
+  } else {
+    startCopy.childViews = [errorAlert];
+  }
 
   return startCopy;
 };

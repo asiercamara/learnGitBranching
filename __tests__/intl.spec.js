@@ -67,6 +67,45 @@ describe('intl locale loading', function() {
       done();
     });
   });
+
+  it('handles es_ES-only custom practice JSON across locales and missing optional fields', function() {
+    var strings = require('../src/js/intl/strings').strings;
+    var missingEs = Object.keys(strings).filter(function(key) {
+      return !strings[key].es_ES;
+    });
+    expect(missingEs).toEqual([]);
+
+    var customLevel = {
+      id: 'cherry-pick',
+      name: { es_ES: 'Rescatar un commit' },
+      hint: { es_ES: 'Usa cherry-pick' },
+      startDialog: {
+        es_ES: {
+          childViews: [{ type: 'ModalAlert', options: { markdowns: ['Hola'] } }]
+        }
+      }
+    };
+
+    LocaleActions.changeLocale('es_ES');
+    expect(intl.getName(customLevel)).toBe('Rescatar un commit');
+    expect(intl.getHint(customLevel)).toBe('Usa cherry-pick');
+    expect(intl.getStartDialog(customLevel).childViews.length).toBe(1);
+
+    LocaleActions.changeLocale('es_AR');
+    expect(intl.getName(customLevel)).toBe('Rescatar un commit');
+    expect(intl.getHint(customLevel)).toBe('Usa cherry-pick');
+    expect(intl.getStartDialog(customLevel).childViews.length).toBe(1);
+
+    LocaleActions.changeLocale('fr_FR');
+    var fallbackDialog = intl.getStartDialog(customLevel);
+    expect(fallbackDialog.childViews.length).toBe(2);
+    expect(customLevel.startDialog.es_ES.childViews.length).toBe(1);
+
+    var minimalLevel = { id: 'sin-metadatos' };
+    expect(intl.getName(minimalLevel)).toBe('sin-metadatos');
+    expect(intl.getHint(minimalLevel)).toBe('');
+    expect(intl.getStartDialog(minimalLevel)).toBe(null);
+  });
 });
 
 describe('locale loader', function() {

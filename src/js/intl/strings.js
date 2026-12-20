@@ -2,6 +2,7 @@ exports.strings = {
   "certificate-title": {
     "__desc__": "Title of the modal window that shows the completion certificate",
     "en_US": "Certificate of Completion",
+    "es_ES": "Certificado de finalización",
     "hi_IN": "पूर्णता प्रमाण पत्र",
     "bn_BD": "সমাপ্তির সনদ",
     "fr_FR": "Certificat de réussite",
@@ -15,6 +16,7 @@ exports.strings = {
   "certificate-headline": {
     "__desc__": "Headline inside the certificate modal, celebrating finishing every level",
     "en_US": "You finished every single level!",
+    "es_ES": "¡Has completado todos los niveles!",
     "hi_IN": "आपने हर एक level पूरा कर लिया!",
     "bn_BD": "তুমি প্রতিটি লেভেল শেষ করেছ!",
     "fr_FR": "Vous avez terminé tous les niveaux !",
@@ -28,6 +30,7 @@ exports.strings = {
   "certificate-subhead": {
     "__desc__": "Sub-headline inside the certificate modal. {levels} is the total number of levels",
     "en_US": "All {levels} of them. Put your name on it and take it with you.",
+    "es_ES": "Los {levels} niveles. Pon tu nombre y llévatelo.",
     "hi_IN": "पूरे {levels} levels। अपना नाम लिखिए और इसे साथ ले जाइए।",
     "bn_BD": "{levels}টির সবকটি। এতে তোমার নাম লেখো আর সঙ্গে নিয়ে যাও।",
     "fr_FR": "Les {levels} niveaux, sans exception. Inscrivez votre nom et emportez-le avec vous.",
@@ -41,6 +44,7 @@ exports.strings = {
   "certificate-name-label": {
     "__desc__": "Label for the text field where you type the name that appears on the certificate",
     "en_US": "Your name",
+    "es_ES": "Tu nombre",
     "hi_IN": "आपका नाम",
     "bn_BD": "তোমার নাম",
     "fr_FR": "Votre nom",
@@ -54,6 +58,7 @@ exports.strings = {
   "certificate-name-placeholder": {
     "__desc__": "Placeholder for the certificate name text field",
     "en_US": "Type your name here",
+    "es_ES": "Escribe tu nombre aquí",
     "hi_IN": "अपना नाम यहाँ लिखें",
     "bn_BD": "এখানে তোমার নাম লেখো",
     "fr_FR": "Saisissez votre nom ici",
@@ -67,6 +72,7 @@ exports.strings = {
   "certificate-copy": {
     "__desc__": "Button that copies the certificate image to the clipboard",
     "en_US": "Copy image",
+    "es_ES": "Copiar imagen",
     "hi_IN": "Image copy करें",
     "bn_BD": "ছবি কপি করো",
     "fr_FR": "Copier l'image",
@@ -80,6 +86,7 @@ exports.strings = {
   "certificate-copied": {
     "__desc__": "Status message after the certificate image is copied to the clipboard",
     "en_US": "Copied! Paste it wherever you like.",
+    "es_ES": "¡Copiado! Pégalo donde quieras.",
     "hi_IN": "Copy हो गया! जहाँ चाहें paste करें।",
     "bn_BD": "কপি হয়েছে! যেখানে খুশি পেস্ট করো।",
     "fr_FR": "Copiée ! Collez-la où vous voulez.",
@@ -93,6 +100,7 @@ exports.strings = {
   "certificate-copy-failed": {
     "__desc__": "Status message when copying the certificate image to the clipboard fails",
     "en_US": "Copying failed. Try downloading it instead.",
+    "es_ES": "No se pudo copiar. Prueba a descargarlo.",
     "hi_IN": "Copy नहीं हो पाया। इसकी जगह download करके देखें।",
     "bn_BD": "কপি করা যায়নি। বরং ডাউনলোড করে দেখো।",
     "fr_FR": "La copie a échoué. Essayez plutôt de la télécharger.",
@@ -106,6 +114,7 @@ exports.strings = {
   "certificate-copy-unsupported": {
     "__desc__": "Status message when the browser cannot copy images to the clipboard at all",
     "en_US": "This browser cannot copy images. Try downloading it instead.",
+    "es_ES": "Este navegador no puede copiar imágenes. Prueba a descargarlo.",
     "hi_IN": "यह browser images copy नहीं कर सकता। इसकी जगह download करके देखें।",
     "bn_BD": "এই ব্রাউজার ছবি কপি করতে পারে না। বরং ডাউনলোড করে দেখো।",
     "fr_FR": "Ce navigateur ne peut pas copier d'images. Essayez plutôt de la télécharger.",
@@ -119,6 +128,7 @@ exports.strings = {
   "certificate-download": {
     "__desc__": "Button that downloads the certificate as a PNG file",
     "en_US": "Download PNG",
+    "es_ES": "Descargar PNG",
     "hi_IN": "PNG download करें",
     "bn_BD": "PNG ডাউনলোড করো",
     "fr_FR": "Télécharger en PNG",
@@ -132,6 +142,7 @@ exports.strings = {
   "certificate-downloaded": {
     "__desc__": "Status message after the certificate PNG has been downloaded",
     "en_US": "Saved to your downloads.",
+    "es_ES": "Guardado en tus descargas.",
     "hi_IN": "आपके downloads में save हो गया।",
     "bn_BD": "ডাউনলোডে সংরক্ষিত হয়েছে।",
     "fr_FR": "Enregistré dans vos téléchargements.",
@@ -145,6 +156,7 @@ exports.strings = {
   "certificate-download-failed": {
     "__desc__": "Status message when downloading the certificate PNG fails",
     "en_US": "Download failed, sorry about that.",
+    "es_ES": "La descarga ha fallado, lo sentimos.",
     "hi_IN": "Download नहीं हो पाया, माफ़ कीजिए।",
     "bn_BD": "ডাউনলোড ব্যর্থ হয়েছে, দুঃখিত।",
     "fr_FR": "Le téléchargement a échoué, désolé.",
@@ -158,6 +170,7 @@ exports.strings = {
   "certificate-close": {
     "__desc__": "Button that closes the completion certificate modal",
     "en_US": "Close",
+    "es_ES": "Cerrar",
     "hi_IN": "बंद करें",
     "bn_BD": "বন্ধ করো",
     "fr_FR": "Fermer",
@@ -171,6 +184,7 @@ exports.strings = {
   "certificate-cta": {
     "__desc__": "Button in the level-complete dialog that opens the completion certificate",
     "en_US": "\ud83c\udfc6  View your certificate",
+    "es_ES": "🏆  Ver tu certificado",
     "hi_IN": "🏆  अपना certificate देखें",
     "bn_BD": "🏆  তোমার সনদ দেখো",
     "fr_FR": "🏆  Voir votre certificat",
@@ -184,6 +198,7 @@ exports.strings = {
   "certificate-share": {
     "__desc__": "Heading above the social share buttons in the certificate modal",
     "en_US": "Share the news",
+    "es_ES": "Comparte la noticia",
     "hi_IN": "सबको बताइए",
     "bn_BD": "খবরটি শেয়ার করো",
     "fr_FR": "Partagez la nouvelle",
@@ -197,6 +212,7 @@ exports.strings = {
   "certificate-svg-title": {
     "__desc__": "Large title printed on the certificate itself. Shown in capital letters",
     "en_US": "CERTIFICATE OF COMPLETION",
+    "es_ES": "CERTIFICADO DE FINALIZACIÓN",
     "hi_IN": "पूर्णता प्रमाण पत्र",
     "bn_BD": "সমাপ্তির সনদ",
     "fr_FR": "CERTIFICAT DE RÉUSSITE",
@@ -210,6 +226,7 @@ exports.strings = {
   "certificate-svg-name-placeholder": {
     "__desc__": "Faded placeholder printed on the certificate before a name is entered",
     "en_US": "YOUR NAME HERE",
+    "es_ES": "TU NOMBRE AQUÍ",
     "hi_IN": "आपका नाम यहाँ",
     "bn_BD": "তোমার নাম এখানে",
     "fr_FR": "VOTRE NOM ICI",
@@ -223,6 +240,7 @@ exports.strings = {
   "certificate-svg-achievement": {
     "__desc__": "Line printed on the certificate below the name. {levels} is the total number of levels",
     "en_US": "has completed all {levels} levels of Learn Git Branching",
+    "es_ES": "ha completado los {levels} niveles de Learn Git Branching",
     "hi_IN": "ने Learn Git Branching के सभी {levels} levels पूरे कर लिए हैं",
     "bn_BD": "Learn Git Branching-এর সবকটি {levels}টি লেভেল সম্পন্ন করেছ",
     "fr_FR": "a terminé les {levels} niveaux de Learn Git Branching",
@@ -236,6 +254,7 @@ exports.strings = {
   "certificate-svg-topics-label": {
     "__desc__": "Label above the compact list of Git topics on the certificate. Shown in capital letters",
     "en_US": "TOPICS COVERED",
+    "es_ES": "TEMAS CUBIERTOS",
     "hi_IN": "सीखे गए विषय",
     "bn_BD": "আলোচিত বিষয়",
     "fr_FR": "SUJETS ABORDÉS",
@@ -249,6 +268,7 @@ exports.strings = {
   "certificate-svg-topics-first": {
     "__desc__": "First row of the main Git concepts taught by Learn Git Branching",
     "en_US": "Commits & Branches  •  Merging & Rebasing  •  Cherry-pick & Relative Refs",
+    "es_ES": "Commits y ramas  •  Merge y rebase  •  Cherry-pick y refs relativas",
     "hi_IN": "Commits और Branches  •  Merging और Rebasing  •  Cherry-pick और Relative Refs",
     "bn_BD": "Commit ও Branch  •  Merge ও Rebase  •  Cherry-pick ও আপেক্ষিক রেফারেন্স",
     "fr_FR": "Commits et branches  •  Merge et rebase  •  Cherry-pick et références relatives",
@@ -262,6 +282,7 @@ exports.strings = {
   "certificate-svg-topics-second": {
     "__desc__": "Second row of the main Git concepts taught by Learn Git Branching",
     "en_US": "Undoing Changes  •  Tags & History  •  Fetch, Pull & Push",
+    "es_ES": "Deshacer cambios  •  Etiquetas e historial  •  Fetch, Pull y Push",
     "hi_IN": "Changes को undo करना  •  Tags और History  •  Fetch, Pull और Push",
     "bn_BD": "পরিবর্তন ফিরিয়ে নেওয়া  •  Tag ও ইতিহাস  •  Fetch, Pull ও Push",
     "fr_FR": "Annuler des modifications  •  Tags et historique  •  Fetch, pull et push",
@@ -275,6 +296,7 @@ exports.strings = {
   "certificate-svg-issued": {
     "__desc__": "Label before the issue date in the certificate footer. Shown in capital letters",
     "en_US": "ISSUED",
+    "es_ES": "EMITIDO EL",
     "hi_IN": "जारी किया गया",
     "bn_BD": "প্রদানের তারিখ",
     "fr_FR": "DÉLIVRÉ LE",
@@ -709,6 +731,7 @@ exports.strings = {
   "git-status-staged-header": {
     "__desc__": "git status header for changes that are staged (ready to commit)",
     "en_US": "Changes to be committed:",
+    "es_ES": "Cambios preparados para confirmar (staged):",
     "bn_BD": "যে পরিবর্তনগুলো commit হবে:",
     "zh_TW": "將要提交的變更：",
     "hi_IN": "Commit होने वाले बदलाव:",
@@ -728,6 +751,7 @@ exports.strings = {
   "git-status-unstaged-header": {
     "__desc__": "git status header for modified files that are not yet staged",
     "en_US": "Changes not staged for commit:",
+    "es_ES": "Cambios sin preparar para confirmar:",
     "bn_BD": "Commit-এর জন্য stage করা হয়নি এমন পরিবর্তন:",
     "zh_TW": "尚未暫存以備提交的變更：",
     "hi_IN": "Commit के लिए stage न किए गए बदलाव:",
@@ -747,6 +771,7 @@ exports.strings = {
   "git-status-clean": {
     "__desc__": "git status line when there is nothing to commit",
     "en_US": "nothing to commit, working tree clean",
+    "es_ES": "nada que confirmar, árbol de trabajo limpio",
     "bn_BD": "commit করার মতো কিছু নেই, working tree পরিষ্কার",
     "zh_TW": "沒有需要提交的內容，工作區乾淨",
     "hi_IN": "commit करने को कुछ नहीं, working tree साफ है",
@@ -766,6 +791,7 @@ exports.strings = {
   "git-status-nothing-staged": {
     "__desc__": "shown when git commit is run but nothing has been staged yet",
     "en_US": "no changes added to commit (stage them first with \"git add <file>\")",
+    "es_ES": "no hay cambios añadidos para confirmar (prepáralos primero con \"git add <archivo>\")",
     "bn_BD": "commit-এ কোনো পরিবর্তন যোগ করা হয়নি (আগে \"git add <file>\" দিয়ে stage করো)",
     "zh_TW": "沒有新增可供提交的變更（先用 \"git add <檔案>\" 暫存）",
     "hi_IN": "commit के लिए कोई बदलाव add नहीं हुए (पहले \"git add <file>\" से stage करें)",
@@ -1392,6 +1418,7 @@ exports.strings = {
   "git-error-switch-detach": {
     "__desc__": "the error when the user tries to 'git switch' to a commit, tag or remote branch (which would detach HEAD) without passing -d / --detach",
     "en_US": "fatal: a branch is required to switch to. '{ref}' is not a branch -- use 'git switch --detach {ref}' (or '-d') if you want to check it out and detach HEAD.",
+    "es_ES": "fatal: se requiere una rama para cambiar. '{ref}' no es una rama -- usa 'git switch --detach {ref}' (o '-d') si quieres situarte ahí con HEAD separado.",
     "bn_BD": "fatal: switch করতে একটি branch প্রয়োজন। '{ref}' কোনো branch নয় -- এটি check out করে HEAD detach করতে চাইলে 'git switch --detach {ref}' (বা '-d') ব্যবহার করো।",
     "pt_PT": "fatal: é preciso indicar um branch para onde mudar. '{ref}' não é um branch -- usa 'git switch --detach {ref}' (ou '-d') se quiseres fazer checkout dele e ficar em detached HEAD.",
     "tr_TR": "fatal: switch için bir branch gerekir. '{ref}' bir branch değil -- checkout yapıp HEAD'i ayırmak (detach) istiyorsan 'git switch --detach {ref}' (ya da '-d') kullan.",
@@ -1979,6 +2006,7 @@ exports.strings = {
   "option-requires-value": {
     "__desc__": "When the user gives an option that needs a value (like -m) but leaves the value out",
     "en_US": "The option \"{option}\" requires a value!",
+    "es_ES": "¡La opción \"{option}\" requiere un valor!",
     "hi_IN": "Option \"{option}\" के साथ एक value देनी ज़रूरी है!",
     "bn_BD": "\"{option}\" অপশনের জন্য একটি মান দিতে হবে!",
     "id_ID": "Opsi \"{option}\" membutuhkan sebuah nilai!",
@@ -1987,6 +2015,7 @@ exports.strings = {
   "option-takes-no-value": {
     "__desc__": "When the user gives a value to an option that does not take one (like --force=yes)",
     "en_US": "The option \"{option}\" does not take a value!",
+    "es_ES": "¡La opción \"{option}\" no admite ningún valor!",
     "hi_IN": "Option \"{option}\" कोई value नहीं लेता!",
     "bn_BD": "\"{option}\" অপশন কোনো মান নেয় না!",
     "id_ID": "Opsi \"{option}\" tidak menerima nilai!",
@@ -1995,6 +2024,7 @@ exports.strings = {
   "command-unterminated-quote": {
     "__desc__": "When the user opens a quote in a command but never closes it",
     "en_US": "This command has a quote that is never closed: {command}",
+    "es_ES": "Este comando tiene unas comillas sin cerrar: {command}",
     "hi_IN": "इस command में एक quote खुला है जो कभी बंद नहीं हुआ: {command}",
     "bn_BD": "এই কমান্ডে একটি উদ্ধৃতি-চিহ্ন (quote) খোলা হয়েছে কিন্তু কখনো বন্ধ করা হয়নি: {command}",
     "id_ID": "Perintah ini memiliki tanda kutip yang belum ditutup: {command}",
@@ -2483,6 +2513,7 @@ exports.strings = {
   "share-progress": {
     "__desc__": "Button label prompting user to share their level completion on social media",
     "en_US": "Share your progress!",
+    "es_ES": "¡Comparte tu progreso!",
     "bn_BD": "তোমার অগ্রগতি শেয়ার করো!",
     "pt_PT": "Partilha o teu progresso!",
     "tr_TR": "İlerlemeni paylaş!",
@@ -2499,6 +2530,7 @@ exports.strings = {
   "share-progress-twitter": {
     "__desc__": "Button label to share level completion on Twitter / X",
     "en_US": "X (Twitter)",
+    "es_ES": "X (Twitter)",
     "bn_BD": "X (Twitter)",
     "pt_PT": "X (Twitter)",
     "tr_TR": "X (Twitter)",
@@ -2515,6 +2547,7 @@ exports.strings = {
   "share-progress-linkedin": {
     "__desc__": "Button label to share level completion on LinkedIn",
     "en_US": "LinkedIn",
+    "es_ES": "LinkedIn",
     "bn_BD": "LinkedIn",
     "pt_PT": "LinkedIn",
     "tr_TR": "LinkedIn",
@@ -2531,6 +2564,7 @@ exports.strings = {
   "share-progress-facebook": {
     "__desc__": "Button label to share level completion on Facebook",
     "en_US": "Facebook",
+    "es_ES": "Facebook",
     "bn_BD": "Facebook",
     "pt_PT": "Facebook",
     "tr_TR": "Facebook",
@@ -2643,6 +2677,7 @@ exports.strings = {
   "level-load-failed": {
     "__desc__": "When a level's definition could not be loaded (e.g. a network failure)",
     "en_US": "Could not load level \"{id}\". Check your connection and try again.",
+    "es_ES": "No se pudo cargar el nivel \"{id}\". Comprueba tu conexión e inténtalo de nuevo.",
     "hi_IN": "Level \"{id}\" load नहीं हो पाया। अपना connection check करें और फिर से कोशिश करें।",
     "bn_BD": "লেভেল \"{id}\" লোড করা যায়নি। তোমার সংযোগ পরীক্ষা করে আবার চেষ্টা করো।",
     "fr_FR": "Impossible de charger le niveau \"{id}\". Vérifiez votre connexion et réessayez.",
@@ -2656,6 +2691,7 @@ exports.strings = {
   "level-loading": {
     "__desc__": "Shown in the level picker while a selected level is loading",
     "en_US": "Loading level \"{id}\"\u2026",
+    "es_ES": "Cargando nivel \"{id}\"…",
     "hi_IN": "Level \"{id}\" load हो रहा है…",
     "bn_BD": "লেভেল \"{id}\" লোড হচ্ছে…",
     "fr_FR": "Chargement du niveau \"{id}\"…",
@@ -2989,6 +3025,7 @@ exports.strings = {
   "no-solution-defined": {
     "__desc__": "Shown when the user runs `show solution` but the current level has no solution defined to place in the command box",
     "en_US": "This level doesn't have a solution to show!",
+    "es_ES": "¡Este nivel no tiene una solución definida para mostrar!",
     "bn_BD": "এই লেভেলের দেখানোর মতো কোনো সমাধান নেই!",
     "pt_PT": "Este nível não tem nenhuma solução para mostrar!",
     "zh_TW": "本關卡沒有可供展示的解答！",
@@ -3564,6 +3601,7 @@ exports.strings = {
     "__desc__": "Cancel button label after completing a level",
     "es_AR": "Cancelar",
     "en_US": "Cancel",
+    "es_ES": "Cancelar",
     "bn_BD": "বাতিল",
     "hi_IN": "कैंसिल",
     "bg": "Отказ",
@@ -3593,6 +3631,7 @@ exports.strings = {
     "__desc__": "Confirm button label after completing a level",
     "es_AR": "Confirmar",
     "en_US": "Confirm",
+    "es_ES": "Confirmar",
     "bn_BD": "নিশ্চিত করো",
     "hi_IN": "कन्फर्म",
     "bg": "Потвърди",
@@ -3622,6 +3661,7 @@ exports.strings = {
     "__desc__": "Label in the top of the left-side menu. Remember to leave some space on the sides",
     "es_AR": "Nivel",
     "en_US": " Level ",
+    "es_ES": " Nivel ",
     "bn_BD": " লেভেল ",
     "hi_IN": " लेवल ",
     "te_IN": " స్థాయి ",
@@ -3649,6 +3689,7 @@ exports.strings = {
   "close-window": {
     "__desc__": "Tooltip for the red control that closes a window.",
     "en_US": "Close window",
+    "es_ES": "Cerrar ventana",
     "bn_BD": "উইন্ডো বন্ধ করো",
     "pt_PT": "Fechar janela",
     "zh_TW": "關閉視窗",
@@ -3668,6 +3709,7 @@ exports.strings = {
   "helper-bar-back": {
     "__desc__": "Back label in the bottom helper bar sub-menus.",
     "en_US": "Back",
+    "es_ES": "Volver",
     "bn_BD": "পেছনে",
     "pt_PT": "Voltar",
     "zh_TW": "返回",
@@ -3688,6 +3730,7 @@ exports.strings = {
     "__desc__": "Levels command label in the bottom command helper bar.",
     "es_AR": "Niveles",
     "en_US": "Levels",
+    "es_ES": "Niveles",
     "bn_BD": "লেভেলসমূহ",
     "hi_IN": "लेवल्स",
     "te_IN": "స్థాయిలు",
@@ -3716,6 +3759,7 @@ exports.strings = {
     "__desc__": "Solution command label in the bottom command helper bar.",
     "es_AR": "Solución",
     "en_US": "Solution",
+    "es_ES": "Solución",
     "bn_BD": "সমাধান",
     "hi_IN": "सॉल्यूशन",
     "te_IN": "సాధన",
@@ -3744,6 +3788,7 @@ exports.strings = {
     "__desc__": "Reset command label in the bottom command helper bar.",
     "es_AR": "Reiniciar",
     "en_US": "Reset",
+    "es_ES": "Reiniciar",
     "bn_BD": "রিসেট",
     "hi_IN": "रीसेट",
     "te_IN": "రీసెట్",
@@ -3771,6 +3816,7 @@ exports.strings = {
     "__desc__": "Undo command label in the bottom command helper bar.",
     "es_AR": "Deshacer",
     "en_US": "Undo",
+    "es_ES": "Deshacer",
     "bn_BD": "আনডু",
     "hi_IN": "अंडू",
     "te_IN": "అన్‌డూ",
@@ -3799,6 +3845,7 @@ exports.strings = {
     "__desc__": "Objective command label in the bottom command helper bar.",
     "es_AR": "Objetivo",
     "en_US": "Objective",
+    "es_ES": "Objetivo",
     "bn_BD": "উদ্দেশ্য",
     "hi_IN": "निर्देश",
     "te_IN": "లక్ష్యం",
@@ -3827,6 +3874,7 @@ exports.strings = {
     "__desc__": "Help command label in the bottom command helper bar.",
     "es_AR": "Ayuda",
     "en_US": "Help",
+    "es_ES": "Ayuda",
     "bn_BD": "সাহায্য",
     "hi_IN": "मदद",
     "te_IN": "సహాయం",
@@ -3855,6 +3903,7 @@ exports.strings = {
     "__desc__": "Message that appears in git console when command is not supported in the current environment.",
     "es_AR": "¡El comando es valido, pero no está soportado en este ambiente! intentá ingresar un nivel o un constructor de nivel para usar ese comando",
     "en_US": "That command is valid, but not supported in this current environment! Try entering a level or level builder to use that command",
+    "es_ES": "¡El comando es válido, pero no está soportado en este entorno! Prueba a entrar en un nivel o en el constructor de niveles para usarlo.",
     "bn_BD": "ওই কমান্ডটি বৈধ, কিন্তু বর্তমান পরিবেশে সমর্থিত নয়! কমান্ডটি ব্যবহার করতে একটি লেভেল বা লেভেল বিল্ডারে ঢুকে দেখো",
     "hi_IN": "वह command valid है, लेकिन इस मौजूदा environment में support नहीं है! उसे इस्तेमाल करने के लिए किसी level या level builder में जाएँ",
     "te_IN": "ఆ కమాండ్ చెల్లుబాటు అవుతుంది, కానీ ప్రస్తుత ఎన్విరాన్మెంట్ లో వర్తించదు! ఆ కమాండ్ యూజ్ చేయడానికి స్థాయి లేదా స్థాయి బిల్డర్ లోకి ఎంటర్ అవ్వి",
@@ -3883,6 +3932,7 @@ exports.strings = {
     "__desc__": "Title for the popup",
     "es_AR": "Rebase interactivo",
     "en_US": "Interactive Rebase",
+    "es_ES": "Rebase interactivo",
     "bn_BD": "ইন্টারঅ্যাক্টিভ Rebase",
     "hi_IN": "Interactive Rebase",
     "te_IN": "ఇంటరాక్టివ్ Rebase",
@@ -3910,6 +3960,7 @@ exports.strings = {
   "main-helper-bar-commands": {
     "__desc__": "Tooltip for the button that shows the list of commands",
     "en_US": "Show commands",
+    "es_ES": "Mostrar comandos",
     "bn_BD": "কমান্ডসমূহ দেখাও",
     "fr_FR": "Afficher les commandes",
     "pt_PT": "Mostrar comandos",
@@ -3925,6 +3976,7 @@ exports.strings = {
   "main-helper-bar-languages": {
     "__desc__": "Tooltip for the button that shows the available languages",
     "en_US": "Show available languages",
+    "es_ES": "Mostrar idiomas disponibles",
     "bn_BD": "উপলব্ধ ভাষাগুলো দেখাও",
     "fr_FR": "Afficher les langues disponibles",
     "pt_PT": "Mostrar idiomas disponíveis",
@@ -3940,6 +3992,7 @@ exports.strings = {
   "main-helper-bar-threads": {
     "__desc__": "Tooltip for the link to the author's Threads profile",
     "en_US": "Follow me on Threads",
+    "es_ES": "Seguir en Threads",
     "bn_BD": "Threads-এ আমাকে ফলো করো",
     "fr_FR": "Suivez-moi sur Threads",
     "pt_PT": "Segue-me no Threads",
@@ -3956,6 +4009,7 @@ exports.strings = {
     "__desc__": "Export progress command label in the bottom command helper bar.",
     "fr_FR": "Exporter la progression",
     "en_US": "Export progress",
+    "es_ES": "Exportar progreso",
     "hi_IN": "Progress export करें",
     "bn_BD": "অগ্রগতি এক্সপোর্ট",
     "pt_PT": "Exportar progresso",
@@ -3969,6 +4023,7 @@ exports.strings = {
     "__desc__": "Import progress command label in the bottom command helper bar.",
     "fr_FR": "Importer la progression",
     "en_US": "Import progress",
+    "es_ES": "Importar progreso",
     "hi_IN": "Progress import करें",
     "bn_BD": "অগ্রগতি ইমপোর্ট",
     "pt_PT": "Importar progresso",
@@ -3981,6 +4036,7 @@ exports.strings = {
   "progress-export-copied": {
     "__desc__": "Shown in the terminal after the user exports their progress to the clipboard",
     "en_US": "Progress copied to clipboard! Paste it somewhere safe to back it up. To restore later, run `load` and paste it in.",
+    "es_ES": "¡Progreso copiado al portapapeles! Pégalo en un sitio seguro para guardarlo. Para restaurarlo después, ejecuta `load` y pégalo.",
     "hi_IN": "Progress clipboard पर copy हो गई! Backup के लिए इसे कहीं सुरक्षित जगह paste कर लें। बाद में restore करने के लिए `load` चलाएँ और इसे paste करें।",
     "bn_BD": "অগ্রগতি ক্লিপবোর্ডে কপি হয়েছে! ব্যাকআপ রাখতে নিরাপদ কোথাও পেস্ট করে রাখো। পরে ফিরিয়ে আনতে `load` চালিয়ে সেটি পেস্ট করো।",
     "fr_FR": "Progression copiée dans le presse-papiers ! Collez-la dans un endroit sûr pour la sauvegarder. Pour la restaurer plus tard, lancez `load` et collez-la.",
@@ -3994,6 +4050,7 @@ exports.strings = {
   "progress-import-prompt": {
     "__desc__": "Prompt shown above the text input when importing saved progress",
     "en_US": "Paste your saved progress text below!",
+    "es_ES": "¡Pega abajo tu progreso guardado!",
     "hi_IN": "अपनी save की हुई progress का text नीचे paste करें!",
     "bn_BD": "তোমার সংরক্ষিত অগ্রগতির লেখাটি নিচে পেস্ট করো!",
     "fr_FR": "Collez ci-dessous le texte de la sauvegarde de votre progression !",
@@ -4007,6 +4064,7 @@ exports.strings = {
   "progress-import-success": {
     "__desc__": "Shown in the terminal after progress is successfully imported",
     "en_US": "Progress imported successfully!",
+    "es_ES": "¡Progreso importado correctamente!",
     "hi_IN": "Progress सफलतापूर्वक import हो गई!",
     "bn_BD": "অগ্রগতি সফলভাবে ইমপোর্ট হয়েছে!",
     "fr_FR": "Progression importée avec succès !",
@@ -4020,6 +4078,7 @@ exports.strings = {
   "progress-import-error": {
     "__desc__": "Shown in the terminal when importing progress fails",
     "en_US": "Could not import progress: {error}",
+    "es_ES": "No se pudo importar el progreso: {error}",
     "hi_IN": "Progress import नहीं हो पाई: {error}",
     "bn_BD": "অগ্রগতি ইমপোর্ট করা যায়নি: {error}",
     "fr_FR": "Impossible d'importer la progression : {error}",
@@ -4033,6 +4092,7 @@ exports.strings = {
   "progress-export-copy-failed": {
     "__desc__": "Shown in the terminal when the progress could not be copied to the clipboard",
     "en_US": "Could not copy progress to the clipboard: {error}",
+    "es_ES": "No se pudo copiar el progreso al portapapeles: {error}",
     "hi_IN": "Progress clipboard पर copy नहीं हो पाई: {error}",
     "bn_BD": "অগ্রগতি ক্লিপবোর্ডে কপি করা যায়নি: {error}",
     "fr_FR": "Impossible de copier la progression dans le presse-papiers : {error}",
@@ -4046,6 +4106,7 @@ exports.strings = {
   "git-error-bad-numeric-argument": {
     "__desc__": "Error when a command argument that should be a number is not",
     "en_US": "Bad numeric argument: {arg}",
+    "es_ES": "Argumento numérico no válido: {arg}",
     "bn_BD": "ভুল সংখ্যাসূচক আর্গুমেন্ট: {arg}",
     "fr_FR": "Argument numérique invalide : {arg}",
     "pt_PT": "Argumento numérico inválido: {arg}",
@@ -4061,6 +4122,7 @@ exports.strings = {
   "reset-solved-confirm": {
     "__desc__": "Warning shown when \"reset solved\" is run without --confirm",
     "en_US": "Reset solved will mark each level as not yet solved; because this is a destructive command, please pass in --confirm to execute",
+    "es_ES": "Reiniciar resueltos marcará cada nivel como pendiente; como es un comando destructivo, pasa --confirm para ejecutarlo.",
     "bn_BD": "Reset solved প্রতিটি লেভেলকে এখনো সমাধান-না-হওয়া হিসেবে চিহ্নিত করবে; এটি একটি ধ্বংসাত্মক কমান্ড হওয়ায় চালাতে দয়া করে --confirm দাও",
     "fr_FR": "reset solved marquera chaque niveau comme non résolu. Comme il s'agit d'une commande destructive, ajoutez --confirm pour l'exécuter",
     "pt_PT": "O reset solved marca todos os níveis como não resolvidos. Como é um comando destrutivo, acrescenta --confirm para o executares",
@@ -4076,6 +4138,7 @@ exports.strings = {
   "sandbox-error-something-went-wrong": {
     "__desc__": "Generic error when opening a level fails, {error} is the exception text",
     "en_US": "Something went wrong {error}",
+    "es_ES": "Algo salió mal: {error}",
     "bn_BD": "কিছু একটা ভুল হয়েছে {error}",
     "fr_FR": "Une erreur s'est produite {error}",
     "pt_PT": "Algo correu mal {error}",
@@ -4091,6 +4154,7 @@ exports.strings = {
   "sandbox-alias-set": {
     "__desc__": "Confirmation that a command alias was created",
     "en_US": "Set alias \"{alias}\" to \"{expansion}\"",
+    "es_ES": "Alias \"{alias}\" definido como \"{expansion}\"",
     "bn_BD": "alias \"{alias}\" কে \"{expansion}\" হিসেবে সেট করা হয়েছে",
     "fr_FR": "Alias \"{alias}\" défini comme \"{expansion}\"",
     "pt_PT": "Alias \"{alias}\" definido como \"{expansion}\"",
@@ -4106,6 +4170,7 @@ exports.strings = {
   "sandbox-alias-removed": {
     "__desc__": "Confirmation that a command alias was removed",
     "en_US": "Removed alias \"{alias}\"",
+    "es_ES": "Alias \"{alias}\" eliminado",
     "bn_BD": "alias \"{alias}\" সরানো হয়েছে",
     "fr_FR": "Alias \"{alias}\" supprimé",
     "pt_PT": "Alias \"{alias}\" removido",
@@ -4121,6 +4186,7 @@ exports.strings = {
   "sandbox-rollup-done": {
     "__desc__": "Confirmation that previous commands were combined into one",
     "en_US": "Commands combined!",
+    "es_ES": "¡Comandos combinados!",
     "bn_BD": "কমান্ডগুলো একত্র করা হয়েছে!",
     "fr_FR": "Commandes combinées !",
     "pt_PT": "Comandos combinados!",
@@ -4136,6 +4202,7 @@ exports.strings = {
   "git-error-fetch-checked-out": {
     "__desc__": "Error when fetching into the branch that is currently checked out",
     "en_US": "cannot fetch to {ref} when checked out on {ref}",
+    "es_ES": "no se puede hacer fetch hacia {ref} mientras estás en {ref}",
     "bn_BD": "{ref} checked out থাকা অবস্থায় {ref}-এ fetch করা যায় না",
     "fr_FR": "impossible de faire un fetch vers {ref} lorsque {ref} est la branche actuellement extraite",
     "pt_PT": "não é possível fazer fetch para {ref} quando {ref} está em checkout",
@@ -4151,6 +4218,7 @@ exports.strings = {
   "git-error-not-a-branch": {
     "__desc__": "Error when a ref that must be a branch is not one",
     "en_US": "{ref} is not a branch",
+    "es_ES": "{ref} no es una rama",
     "bn_BD": "{ref} কোনো branch নয়",
     "fr_FR": "{ref} n'est pas une branche",
     "pt_PT": "{ref} não é um branch",
@@ -4166,6 +4234,7 @@ exports.strings = {
   "git-error-not-a-remote-branch": {
     "__desc__": "Error when a ref that must be a remote branch is not one",
     "en_US": "{ref} is not a remote branch",
+    "es_ES": "{ref} no es una rama remota",
     "bn_BD": "{ref} কোনো remote branch নয়",
     "fr_FR": "{ref} n'est pas une branche distante",
     "pt_PT": "{ref} não é um branch remoto",
@@ -4181,6 +4250,7 @@ exports.strings = {
   "git-error-not-a-remote": {
     "__desc__": "Error when the named remote does not exist in the repository",
     "en_US": "{remote} is not a remote in your repository! try adding origin to that argument",
+    "es_ES": "{remote} no es un remoto de tu repositorio; prueba a usar origin como argumento",
     "bn_BD": "{remote} তোমার repository-র কোনো remote নয়! ওই আর্গুমেন্টে origin যোগ করে দেখো",
     "fr_FR": "{remote} n'est pas un dépôt distant de votre dépôt ! Essayez d'ajouter origin à cet argument",
     "pt_PT": "{remote} não é um repositório remoto do teu repositório! Experimenta acrescentar origin a esse argumento",
@@ -4196,6 +4266,7 @@ exports.strings = {
   "git-error-branch-bang": {
     "__desc__": "Error when the named branch does not exist",
     "en_US": "{branch} is not a branch!",
+    "es_ES": "¡{branch} no es una rama!",
     "bn_BD": "{branch} কোনো branch নয়!",
     "fr_FR": "{branch} n'est pas une branche !",
     "pt_PT": "{branch} não é um branch!",
@@ -4211,6 +4282,7 @@ exports.strings = {
   "git-error-not-remote-tracking": {
     "__desc__": "Error when pushing a branch that tracks no remote branch",
     "en_US": "{branch} is not a remote tracking branch! I don't know where to push",
+    "es_ES": "¡{branch} no rastrea ninguna rama remota! No sé dónde hacer push.",
     "bn_BD": "{branch} কোনো remote tracking branch নয়! কোথায় push করব জানি না",
     "fr_FR": "{branch} ne suit aucune branche distante ! Je ne sais pas où faire le push",
     "pt_PT": "{branch} não segue nenhum branch remoto! Não sei para onde fazer push",
@@ -4226,6 +4298,7 @@ exports.strings = {
   "git-error-pull-detached": {
     "__desc__": "Error when pulling in detached HEAD without naming a remote branch",
     "en_US": "Git pull can not be executed in detached HEAD mode if no remote branch specified!",
+    "es_ES": "¡No se puede ejecutar git pull en modo HEAD separado si no se especifica una rama remota!",
     "bn_BD": "কোনো remote branch নির্দিষ্ট না করলে detached HEAD মোডে git pull চালানো যায় না!",
     "fr_FR": "git pull ne peut pas être exécuté quand HEAD est détaché si aucune branche distante n'est spécifiée !",
     "pt_PT": "Não é possível executar git pull em detached HEAD sem indicar um branch remoto!",
@@ -4241,6 +4314,7 @@ exports.strings = {
   "git-error-head-not-branch": {
     "__desc__": "Error when HEAD is detached but a branch is required",
     "en_US": "fatal: HEAD does not point to a branch",
+    "es_ES": "fatal: HEAD no apunta a una rama",
     "bn_BD": "fatal: HEAD কোনো branch-এর দিকে নির্দেশ করছে না",
     "fr_FR": "fatal : HEAD ne pointe pas vers une branche",
     "pt_PT": "fatal: a HEAD não aponta para um branch",
@@ -4256,6 +4330,7 @@ exports.strings = {
   "git-error-delete-no-refs": {
     "__desc__": "Error when push --delete is given no refs",
     "en_US": "--delete doesn't make sense without any refs",
+    "es_ES": "--delete no tiene sentido sin indicar ninguna referencia",
     "bn_BD": "কোনো ref ছাড়া --delete অর্থহীন",
     "fr_FR": "--delete n'a pas de sens sans aucune référence",
     "pt_PT": "--delete não faz sentido sem nenhuma ref",
@@ -4271,6 +4346,7 @@ exports.strings = {
   "git-error-delete-plain-refs": {
     "__desc__": "Error when push --delete is given a source:destination refspec",
     "en_US": "--delete only accepts plain target ref names",
+    "es_ES": "--delete solo acepta nombres simples de rama de destino",
     "bn_BD": "--delete শুধু সাধারণ লক্ষ্য ref-এর নাম গ্রহণ করে",
     "fr_FR": "--delete n'accepte que des noms simples de références cibles",
     "pt_PT": "--delete só aceita nomes simples de refs de destino",
@@ -4286,6 +4362,7 @@ exports.strings = {
   "git-error-delete-nonexistent": {
     "__desc__": "Error when deleting a branch that does not exist",
     "en_US": "cannot delete branch {branch} which doesn't exist",
+    "es_ES": "no se puede borrar la rama {branch} porque no existe",
     "bn_BD": "যে branch {branch} নেই তা মোছা যায় না",
     "fr_FR": "impossible de supprimer la branche {branch}, car elle n'existe pas",
     "pt_PT": "não é possível apagar o branch {branch}, porque não existe",
@@ -4301,6 +4378,7 @@ exports.strings = {
   "git-error-describe-no-tags": {
     "__desc__": "Error from git describe when the repository has no tags",
     "en_US": "fatal: No tags found, cannot describe anything.",
+    "es_ES": "fatal: no se encontraron etiquetas (tags), no hay nada que describir.",
     "bn_BD": "fatal: কোনো tag পাওয়া যায়নি, বর্ণনা করার মতো কিছু নেই।",
     "fr_FR": "fatal : aucun tag trouvé, impossible de décrire quoi que ce soit.",
     "pt_PT": "fatal: Não foram encontradas tags, não é possível descrever nada.",
@@ -4316,6 +4394,7 @@ exports.strings = {
   "git-error-no-tag-to-remove": {
     "__desc__": "Error when removing a tag that does not exist",
     "en_US": "No tag found, nothing to remove",
+    "es_ES": "No se encontró la etiqueta, no hay nada que eliminar",
     "bn_BD": "কোনো tag পাওয়া যায়নি, সরানোর মতো কিছু নেই",
     "fr_FR": "Aucun tag trouvé, rien à supprimer",
     "pt_PT": "Nenhuma tag encontrada, não há nada para remover",
@@ -4331,6 +4410,7 @@ exports.strings = {
   "git-error-nothing-to-clone": {
     "__desc__": "Error when cloning with no remote available",
     "en_US": "Nothing to clone from!",
+    "es_ES": "¡No hay nada que clonar!",
     "bn_BD": "clone করার মতো কিছু নেই!",
     "fr_FR": "Rien à cloner !",
     "pt_PT": "Não há nada de onde clonar!",
@@ -4346,6 +4426,7 @@ exports.strings = {
   "git-warning-tracking": {
     "__desc__": "Warning shown when a local branch starts tracking a remote branch",
     "en_US": "local branch \"{localBranch}\" set to track remote branch \"{remoteBranch}\"",
+    "es_ES": "la rama local \"{localBranch}\" ahora rastrea la rama remota \"{remoteBranch}\"",
     "bn_BD": "local branch \"{localBranch}\" কে remote branch \"{remoteBranch}\" track করতে সেট করা হয়েছে",
     "fr_FR": "la branche locale \"{localBranch}\" suit désormais la branche distante \"{remoteBranch}\"",
     "pt_PT": "o branch local \"{localBranch}\" passou a seguir o branch remoto \"{remoteBranch}\"",
@@ -4361,6 +4442,7 @@ exports.strings = {
   "git-error-push-tag-source": {
     "__desc__": "Error when pushing a tag as the source of a refspec",
     "en_US": "Tags are not allowed as sources for pushing",
+    "es_ES": "No se permiten etiquetas (tags) como origen para hacer push",
     "bn_BD": "push-এর সোর্স হিসেবে tag অনুমোদিত নয়",
     "fr_FR": "Les tags ne sont pas autorisés comme source d'un push",
     "pt_PT": "Não é permitido usar tags como origem de um push",
@@ -4376,6 +4458,7 @@ exports.strings = {
   "git-error-delete-main-remote": {
     "__desc__": "Error when deleting the main branch on the remote",
     "en_US": "You cannot delete main branch on remote!",
+    "es_ES": "¡No puedes borrar la rama main en el remoto!",
     "bn_BD": "তুমি remote-এর main branch মুছতে পারবে না!",
     "fr_FR": "Vous ne pouvez pas supprimer la branche main sur le dépôt distant !",
     "pt_PT": "Não podes apagar o branch main no repositório remoto!",
@@ -4391,6 +4474,7 @@ exports.strings = {
   "git-error-commits-not-in-set": {
     "__desc__": "Error when named commits are not part of the given set",
     "en_US": "Hey those commits don't exist in the set!",
+    "es_ES": "¡Esos commits no existen en el conjunto!",
     "bn_BD": "আরে, ওই commit-গুলো সেটে নেই!",
     "fr_FR": "Hé, ces commits n'existent pas dans l'ensemble !",
     "pt_PT": "Ei, esses commits não existem no conjunto!",
@@ -4406,6 +4490,7 @@ exports.strings = {
   "git-error-no-tags-upstream": {
     "__desc__": "Error when fetching tags but the remote has none",
     "en_US": "Fatal: no tags found upstream",
+    "es_ES": "fatal: no se encontraron etiquetas en el historial previo",
     "bn_BD": "Fatal: upstream-এ কোনো tag পাওয়া যায়নি",
     "fr_FR": "Fatal : aucun tag trouvé en amont",
     "pt_PT": "Fatal: não foram encontradas tags no upstream",
@@ -4421,6 +4506,7 @@ exports.strings = {
   "git-error-branch-rename-not-branch": {
     "__desc__": "Error when renaming something that is not a branch",
     "en_US": "fatal: not a branch: {branch}",
+    "es_ES": "fatal: no es una rama: {branch}",
     "bn_BD": "fatal: branch নয়: {branch}",
     "fr_FR": "fatal : n'est pas une branche : {branch}",
     "pt_PT": "fatal: não é um branch: {branch}",
@@ -4436,6 +4522,7 @@ exports.strings = {
   "git-error-branch-rename-exists": {
     "__desc__": "Error when renaming a branch to a name already taken",
     "en_US": "fatal: A branch named '{branch}' already exists.",
+    "es_ES": "fatal: ya existe una rama llamada '{branch}'.",
     "bn_BD": "fatal: '{branch}' নামে একটি branch ইতিমধ্যেই আছে।",
     "fr_FR": "fatal : une branche nommée '{branch}' existe déjà.",
     "pt_PT": "fatal: Já existe um branch chamado '{branch}'.",
@@ -4451,6 +4538,7 @@ exports.strings = {
   "hg-error-m-d-incompatible": {
     "__desc__": "Error when hg is given both -m and -d",
     "en_US": "-m and -d are incompatible",
+    "es_ES": "-m y -d son incompatibles",
     "bn_BD": "-m এবং -d সামঞ্জস্যপূর্ণ নয়",
     "fr_FR": "-m et -d sont incompatibles",
     "pt_PT": "-m e -d são incompatíveis",
@@ -4466,6 +4554,7 @@ exports.strings = {
   "hg-error-r-d-incompatible": {
     "__desc__": "Error when hg is given both -r and -d",
     "en_US": "-r is incompatible with -d",
+    "es_ES": "-r es incompatible con -d",
     "bn_BD": "-r এর সঙ্গে -d সামঞ্জস্যপূর্ণ নয়",
     "fr_FR": "-r est incompatible avec -d",
     "pt_PT": "-r é incompatível com -d",
@@ -4481,6 +4570,7 @@ exports.strings = {
   "hg-error-r-m-incompatible": {
     "__desc__": "Error when hg is given both -r and -m",
     "en_US": "-r is incompatible with -m",
+    "es_ES": "-r es incompatible con -m",
     "bn_BD": "-r এর সঙ্গে -m সামঞ্জস্যপূর্ণ নয়",
     "fr_FR": "-r est incompatible avec -m",
     "pt_PT": "-r é incompatível com -m",
@@ -4496,6 +4586,7 @@ exports.strings = {
   "sandbox-tree-link": {
     "__desc__": "Preamble for the shareable link to the current tree state",
     "en_US": "Here is a link to the current state of the tree: ",
+    "es_ES": "Aquí tienes un enlace al estado actual del árbol: ",
     "bn_BD": "tree-র বর্তমান অবস্থার লিংক এখানে: ",
     "fr_FR": "Voici un lien vers l'état actuel de l'arbre : ",
     "pt_PT": "Aqui tens um link para o estado atual da árvore: ",
@@ -4511,6 +4602,7 @@ exports.strings = {
   "sandbox-instructions-disabled": {
     "__desc__": "Message shown when level instructions have been turned off",
     "en_US": "Level instructions disabled",
+    "es_ES": "Instrucciones de nivel desactivadas",
     "bn_BD": "লেভেলের নির্দেশনা নিষ্ক্রিয় করা হয়েছে",
     "fr_FR": "Instructions du niveau désactivées",
     "pt_PT": "Instruções do nível desativadas",
@@ -4526,6 +4618,7 @@ exports.strings = {
   "sandbox-no-documentation": {
     "__desc__": "Error when `show` is asked about an unknown command",
     "en_US": "No documentation found for \"{target}\"; run `show commands` to see all available commands",
+    "es_ES": "No se encontró documentación para \"{target}\"; ejecuta `show commands` para ver todos los comandos disponibles",
     "bn_BD": "\"{target}\"-এর কোনো ডকুমেন্টেশন পাওয়া যায়নি; সব উপলব্ধ কমান্ড দেখতে `show commands` চালাও",
     "fr_FR": "Aucune documentation trouvée pour \"{target}\". Lancez `show commands` pour voir toutes les commandes disponibles",
     "pt_PT": "Não foi encontrada documentação para \"{target}\". Executa `show commands` para veres todos os comandos disponíveis",
@@ -4541,6 +4634,7 @@ exports.strings = {
   "check-this-out": {
     "__desc__": "Title of the modal shown when importing a level, importing progress or sharing a level",
     "en_US": "Check this out...",
+    "es_ES": "Mira esto...",
     "hi_IN": "इसे देखिए...",
     "bn_BD": "এটা দেখো...",
     "fr_FR": "Jetez un œil...",
@@ -4861,5 +4955,70 @@ exports.strings = {
     "zh_TW": "切換分支",
     "id_ID": "Berpindah branch",
     "ko": "브랜치 전환",
+  },
+  "command-description-fakeTeamwork": {
+    "__desc__": "Description shown in the help dialog for the git fakeTeamwork command",
+    "en_US": "Simulate commits on the remote repository",
+    "es_ES": "Simular commits de otros compañeros en el repositorio remoto",
+  },
+  "command-description-mergeMR": {
+    "__desc__": "Description shown in the help dialog for the git mergeMR command",
+    "en_US": "Simulate merging a merge/pull request on the remote",
+    "es_ES": "Simular la fusión de una Merge/Pull Request en el remoto",
+  },
+  "practica-load-failed": {
+    "__desc__": "Error modal shown when ?practica= fails to load or is invalid",
+    "en_US": "## Could not load practice\n\nThe practice `{id}` could not be loaded. Check the link and try again.",
+    "es_ES": "## No se pudo cargar la práctica\n\nNo hemos podido abrir la práctica `{id}`. Comprueba el enlace o vuelve al curso e inténtalo de nuevo.",
+  },
+  "git-demo-reset-button": {
+    "__desc__": "Button label to replay an interactive demonstration animation",
+    "en_US": "Reset Animation",
+    "es_ES": "Repetir animación",
+  },
+  "irebase-reordering-heading": {
+    "__desc__": "Heading of the interactive rebase modal",
+    "en_US": "Rebasing {num} Commits",
+    "es_ES": "Rebase interactivo de {num} commits",
+  },
+  "irebase-solution-order": {
+    "__desc__": "Optional solution order hint in the interactive rebase modal",
+    "en_US": "For the solution, order the commits as {order}. You may need to omit or pick commits.",
+    "es_ES": "Para la solución, ordena los commits así: {order}. Puede que tengas que omitir o conservar alguno.",
+  },
+  "irebase-helper-text": {
+    "__desc__": "Helper text explaining drag and drop and omit/pick in interactive rebase",
+    "en_US": "(Drag and drop to re-order. Toggle the \"Omit/Pick\" button to omit or re-add a commit)",
+    "es_ES": "(Arrastra para reordenar. Pulsa el botón de cada commit para omitirlo o volver a incluirlo)",
+  },
+  "irebase-drop-button": {
+    "__desc__": "Button label on a picked commit in interactive rebase",
+    "en_US": "Click to Drop/Omit",
+    "es_ES": "Clic para omitir",
+  },
+  "irebase-pick-button": {
+    "__desc__": "Button label on an omitted commit in interactive rebase",
+    "en_US": "Click to Include/Pick",
+    "es_ES": "Clic para incluir",
+  },
+  "dialog-nav-back": {
+    "__desc__": "Accessible label for the back button in multi-view dialogs",
+    "en_US": "Back",
+    "es_ES": "Anterior",
+  },
+  "dialog-nav-close": {
+    "__desc__": "Accessible label for the close button in multi-view dialogs",
+    "en_US": "Close",
+    "es_ES": "Cerrar",
+  },
+  "dialog-nav-next": {
+    "__desc__": "Accessible label for the next button in multi-view dialogs",
+    "en_US": "Next",
+    "es_ES": "Siguiente",
+  },
+  "dialog-nav-ok": {
+    "__desc__": "Accessible label for the OK button in multi-view dialogs",
+    "en_US": "OK",
+    "es_ES": "Aceptar",
   },
 }

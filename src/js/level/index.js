@@ -138,7 +138,13 @@ class Level extends Sandbox {
   }
 
   getEnglishName() {
-    return this.level.name.en_US;
+    if (!this.level || !this.level.name) {
+      return (this.level && this.level.id) || '';
+    }
+    if (typeof this.level.name === 'string') {
+      return this.level.name;
+    }
+    return this.level.name.en_US || intl.getName(this.level) || (this.level.id || '');
   }
 
   initName() {
@@ -500,12 +506,18 @@ class Level extends Sandbox {
   levelSolved(defer) {
     this.solved = true;
 
+    var isCustomLevel = Boolean(this.level._practicaId) ||
+      !this.level.id ||
+      !LevelStore.getLevel(this.level.id);
+
     if (!this.isShowingSolution) {
       var numCommands = this.gitCommandsIssued.length;
       var best = this.getNumSolutionCommands();
       var isBest = numCommands <= best;
 
-      LevelActions.setLevelSolved(this.level.id, isBest);
+      if (this.level.id) {
+        LevelActions.setLevelSolved(this.level.id, isBest);
+      }
       log.levelSolved(this.getEnglishName());
       if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
         window.parent.postMessage(
@@ -516,10 +528,10 @@ class Level extends Sandbox {
     }
     this.hideGoal();
 
-    var nextLevel = LevelStore.getNextLevel(this.level.id);
+    var nextLevel = isCustomLevel ? null : LevelStore.getNextLevel(this.level.id);
     var numCommands = this.gitCommandsIssued.length;
     var best = this.getNumSolutionCommands();
-    var levelName = this.getEnglishName();
+    var levelName = intl.getName(this.level) || this.getEnglishName();
 
     var skipFinishDialog = this.testOption('noFinishDialog') ||
       this.wasResetAfterSolved;
@@ -569,7 +581,7 @@ class Level extends Sandbox {
     }
 
     // Every single level is now solved -- that unlocks the certificate.
-    var allLevelsSolved = LevelStore.areAllLevelsSolved();
+    var allLevelsSolved = !isCustomLevel && LevelStore.areAllLevelsSolved();
     // Only pop the certificate on its own the first time somebody clears the
     // whole game. It remains available from the button in this dialog when a
     // completed level is replayed.
@@ -590,6 +602,8 @@ class Level extends Sandbox {
           numCommands: numCommands,
           best: best,
           levelName: levelName,
+          isCustomLevel: isCustomLevel,
+          disableCancelButton: isCustomLevel && !nextLevel,
           showCertificateCta: allLevelsSolved,
           onCertificateRequest: function() {
             showCertificate = true;

@@ -270,12 +270,26 @@ var initDemo = function(sandbox) {
     ];
   } else if (params.practica) {
     var practicaId = String(params.practica);
+    var showPracticaError = function(id) {
+      var MultiView = require('../views/multiView').MultiView;
+      new MultiView({
+        childViews: [{
+          type: 'ModalAlert',
+          options: {
+            markdowns: [intl.str('practica-load-failed', { id: id })]
+          }
+        }]
+      });
+    };
+    var whenEngineReady = new Promise(function(resolve) {
+      sandbox.mainVis.customEvents.on('gitEngineReady', resolve);
+    });
     if (!/^[a-z0-9_-]+$/i.test(practicaId)) {
       console.warn('practica inválida:', practicaId);
-    } else {
-      var whenEngineReady = new Promise(function(resolve) {
-        sandbox.mainVis.customEvents.on('gitEngineReady', resolve);
+      whenEngineReady.then(function() {
+        showPracticaError(practicaId);
       });
+    } else {
       var whenPracticaLoaded = fetch(
         '/practicas/' + practicaId + '.json',
         { credentials: 'same-origin' }
@@ -284,6 +298,16 @@ var initDemo = function(sandbox) {
           throw new Error('HTTP ' + response.status);
         }
         return response.text();
+      }).then(function(text) {
+        var parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== 'object' || !parsed.goalTreeString || !parsed.solutionCommand) {
+          throw new Error('Invalid practice JSON');
+        }
+        if (!parsed.id) {
+          parsed.id = practicaId;
+        }
+        parsed._practicaId = practicaId;
+        return JSON.stringify(parsed);
       });
       Promise.all([whenEngineReady, whenPracticaLoaded]).then(function(results) {
         eventBaton.trigger(
@@ -292,6 +316,9 @@ var initDemo = function(sandbox) {
         );
       }).catch(function(err) {
         console.warn('No se pudo cargar la práctica:', practicaId, err);
+        whenEngineReady.then(function() {
+          showPracticaError(practicaId);
+        });
       });
     }
   } else if (!params.hasOwnProperty('NODEMO')) {
