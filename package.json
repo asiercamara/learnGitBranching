@@ -3,24 +3,23 @@
   "version": "0.8.0",
   "description": "An interactive git visualization to challenge and educate!",
   "homepage": "https://learngitbranching.js.org",
-  "packageManager": "yarn@1.22.22",
   "engines": {
     "node": ">=20.19.0"
   },
   "author": "Peter Cottle <petermcottle@gmail.com>",
   "license": "MIT",
   "scripts": {
-    "preinstall": "node scripts/check-package-manager.js",
     "generate": "node scripts/generate.js",
     "predev": "node scripts/generate.js",
     "prebuild": "node scripts/generate.js",
     "pretest": "node scripts/generate.js",
-    "build": "yarn test && vite build && node scripts/postbuild.js",
-    "dev": "vite",
+    "build": "bun run test && vite build --base=/learnGitBranching/ && node scripts/postbuild.js",
+    "build:fast": "bun run generate && vite build --base=/learnGitBranching/ && node scripts/postbuild.js",
+    "dev": "vite --port 5174 --base /learnGitBranching/",
     "test": "jasmine",
     "test:coverage": "nyc jasmine",
     "lint": "eslint src __tests__ scripts vite.config.mjs eslint.config.js",
-    "lint:fix": "yarn lint --fix",
+    "lint:fix": "bun run lint --fix",
     "lint:strings": "node src/js/intl/checkStrings",
     "docs:levels": "node scripts/generateLevelDocs"
   },
