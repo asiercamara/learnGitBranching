@@ -507,6 +507,12 @@ class Level extends Sandbox {
 
       LevelActions.setLevelSolved(this.level.id, isBest);
       log.levelSolved(this.getEnglishName());
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        window.parent.postMessage(
+          { tipo: 'lgb:resuelto', id: this.level.id || null },
+          window.location.origin
+        );
+      }
     }
     this.hideGoal();
 
