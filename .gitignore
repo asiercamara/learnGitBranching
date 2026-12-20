@@ -3,6 +3,7 @@ npm-debug.log
 yarn-error.log
 pnpm-lock.yaml
 package-lock.json
+bun.lock
 node_modules/
 
 # Build artifacts and asset stuff
