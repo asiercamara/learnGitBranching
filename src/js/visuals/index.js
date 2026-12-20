@@ -197,9 +197,18 @@ GitVisuals.prototype.toScreenCoords = function(pos) {
   var px = isHorizontal ? pos.y : pos.x;
   var py = isHorizontal ? pos.x : pos.y;
 
-  var x = shrink(px, this.paper.width, padding.widthPadding);
-  var y =
-    asymShrink(py, this.paper.height, padding.topHeightPadding, padding.bottomHeightPadding);
+  var x;
+  var y;
+  if (isHorizontal) {
+    // Reserve right margin so branch labels on the rightmost commits never clip.
+    var rightPad = Math.max(padding.widthPadding, GRAPHICS.nodeRadius * 7);
+    var leftPad = GRAPHICS.nodeRadius * 2;
+    x = asymShrink(px, this.paper.width, leftPad, rightPad);
+    y = shrink(py, this.paper.height, GRAPHICS.nodeRadius * 1.8);
+  } else {
+    x = shrink(px, this.paper.width, padding.widthPadding);
+    y = asymShrink(py, this.paper.height, padding.topHeightPadding, padding.bottomHeightPadding);
+  }
 
   if (GlobalStateStore.getFlipTreeY()) {
     if (isHorizontal) {

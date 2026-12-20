@@ -63,6 +63,10 @@ class Level extends Sandbox {
     if (embed.isEmbedded()) {
       embed.setPracticaId(this.level.id || this.level._practicaId || null);
       embed.syncOriginHeader('mainVisPanel', embed.treeHasOrigin(this.level.startTree));
+      var mainPanel = document.getElementById('mainVisPanel');
+      if (mainPanel) {
+        mainPanel.classList.toggle('is-horizontal', this.level.direccion === 'horizontal');
+      }
       this.initEmbeddedGoalVisualization();
     }
 
@@ -79,6 +83,7 @@ class Level extends Sandbox {
       return;
     }
     goalPanel.style.display = '';
+    goalPanel.classList.toggle('is-horizontal', this.level.direccion === 'horizontal');
     embed.syncOriginHeader('goalEmbedPanel', embed.treeHasOrigin(this.level.goalTreeString));
     goalEl.innerHTML = '';
     this.isGoalExpanded = true;
