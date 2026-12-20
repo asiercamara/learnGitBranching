@@ -286,7 +286,7 @@ GitEngine.prototype.exportTree = function() {
     totalExport.changesModelEngaged = true;
   }
   if (Object.keys(this.workingChanges).length) {
-    totalExport.workingChanges = this.workingChanges;
+    totalExport.workingChanges = JSON.parse(JSON.stringify(this.workingChanges));
   }
   if (this.archivos) {
     totalExport.archivos = Object.assign({}, this.archivos);
@@ -1973,6 +1973,14 @@ GitEngine.prototype.fetchCore = function(sourceDestPairs, options) {
 
 GitEngine.prototype.pull = function(options) {
   options = options || {};
+  if (options.isRebase && this.isFileContentMode()) {
+    this.assertNoPendingOperation('pull');
+    if (this.getUnstagedChanges().length) {
+      throw new GitError({
+        msg: 'error: cannot pull with rebase: You have unstaged changes.\nerror: Please commit or stash them.'
+      });
+    }
+  }
   var localBranch = this.getOneBeforeCommit('HEAD');
 
   // Real `git pull` updates all remote-tracking refs (`origin/*`), not only

@@ -13,6 +13,7 @@ var VisTagCollection = require('../visuals/visTag').VisTagCollection;
 var VisEdge = require('../visuals/visEdge').VisEdge;
 var VisEdgeCollection = require('../visuals/visEdge').VisEdgeCollection;
 var VisStagingArea = require('../visuals/visStagingArea').VisStagingArea;
+var computeSplitLayout = require('../visuals/splitLayout').computeSplitLayout;
 
 function GitVisuals(options) {
   options = options || {};
@@ -205,6 +206,19 @@ GitVisuals.prototype.toScreenCoords = function(pos) {
     var leftPad = GRAPHICS.nodeRadius * 2;
     x = asymShrink(px, this.paper.width, leftPad, rightPad);
     y = shrink(py, this.paper.height, GRAPHICS.nodeRadius * 1.8);
+  } else if (this.gitEngine.hasOrigin() || this.gitEngine.isOrigin()) {
+    // Side-by-side vertical split (local | origin): give both halves generous
+    // outer margins so parallel lanes can place labels outward cleanly.
+    var halfW = this.paper.width * 0.5;
+    var lanePad = Math.min(Math.max(padding.widthPadding, halfW * 0.20), 82);
+    var paneLeft = this.gitEngine.isOrigin() ? halfW : 0;
+    var paneRight = this.gitEngine.isOrigin() ? this.paper.width : halfW;
+    var bounds = this.getPosBoundaries();
+    var frac = (bounds.max > bounds.min)
+      ? (px - bounds.min) / (bounds.max - bounds.min)
+      : 0.5;
+    x = (paneLeft + lanePad) + frac * ((paneRight - lanePad) - (paneLeft + lanePad));
+    y = asymShrink(py, this.paper.height, padding.topHeightPadding, padding.bottomHeightPadding);
   } else {
     x = shrink(px, this.paper.width, padding.widthPadding);
     y = asymShrink(py, this.paper.height, padding.topHeightPadding, padding.bottomHeightPadding);
@@ -540,6 +554,82 @@ GitVisuals.prototype.calcGraphicsCoords = function() {
   this.visTagCollection.each(function(visTag) {
     visTag.updateName();
   });
+  this.calcVerticalSplitLayout();
+};
+
+GitVisuals.prototype.calcVerticalSplitLayout = function() {
+  this._branchLayoutOverrides = null;
+  this._fileChipOverrides = null;
+
+  var levelBlob = this.getLevelBlob ? this.getLevelBlob() : {};
+  var isHorizontal = levelBlob.direccion === 'horizontal';
+  if (isHorizontal || !this.paper || !this.paper.width || !this.paper.height) {
+    return;
+  }
+  var hasOrigin = this.gitEngine.hasOrigin && this.gitEngine.hasOrigin();
+  var isOrigin = this.gitEngine.isOrigin && this.gitEngine.isOrigin();
+  if (!hasOrigin && !isOrigin) {
+    return;
+  }
+
+  var paneBounds = {
+    minX: hasOrigin ? 4 : (this.paper.width * 0.5 + 6),
+    maxX: hasOrigin ? (this.paper.width * 0.5 - 6) : (this.paper.width - 4),
+    minY: 4,
+    maxY: this.paper.height - 4,
+  };
+
+  var nodes = Object.values(this.visNodeMap || {}).map(function(visNode) {
+    var coords = visNode.getScreenCoords();
+    return {
+      id: visNode.getID(),
+      x: coords.x,
+      y: coords.y,
+      changedFiles: visNode.get('commit').get('changedFiles') || [],
+    };
+  });
+
+  var branchStacks = [];
+  var seenCommits = {};
+  var self = this;
+  this.visBranchCollection.each(function(visBranch) {
+    if (visBranch.isHiddenByLevel()) {
+      return;
+    }
+    if (visBranch.get('isHead')) {
+      if (!self.gitEngine.getDetachedHead()) {
+        return;
+      }
+    } else if (visBranch.getBranchStackIndex() !== 0) {
+      return;
+    }
+    var commitId = visBranch.getCommitID();
+    if (seenCommits[commitId]) {
+      return;
+    }
+    seenCommits[commitId] = true;
+    var textSize = visBranch.getTextSize();
+    var rectSize = visBranch.getRectSize();
+    branchStacks.push({
+      commitId: commitId,
+      w: rectSize.w,
+      h: rectSize.h,
+      textH: textSize.h,
+      vPad: visBranch.get('vPad'),
+      count: visBranch.getBranchStackLength(),
+    });
+  });
+
+  var result = computeSplitLayout({
+    nodes: nodes,
+    branchStacks: branchStacks,
+    bounds: paneBounds,
+    nodeRadius: GRAPHICS.nodeRadius,
+    multiBranchY: GRAPHICS.multiBranchY,
+  });
+
+  this._branchLayoutOverrides = result.branches;
+  this._fileChipOverrides = result.chips;
 };
 
 GitVisuals.prototype.calcUpstreamSets = function() {

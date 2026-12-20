@@ -484,6 +484,10 @@ class VisNode extends VisBase {
   }
 
   getChangedFileLayout() {
+    var overrides = this.gitVisuals && this.gitVisuals._fileChipOverrides;
+    if (overrides && overrides[this.get('id')]) {
+      return overrides[this.get('id')];
+    }
     var bounds = null;
     var paper = this.gitVisuals && this.gitVisuals.paper;
     var engine = this.gitEngine || (this.gitVisuals && this.gitVisuals.gitEngine);
@@ -516,6 +520,7 @@ class VisNode extends VisBase {
     var commandStr = 'git show ' + this.get('commit').get('id');
     var Main = require('../app');
     var chips = this.getChangedFileLayout().map(function(layout) {
+      var chipOpacity = (hidden || layout.hidden) ? 0 : this.getOpacity();
       var rect = paper.rect(
         layout.x,
         layout.y,
@@ -526,7 +531,7 @@ class VisNode extends VisBase {
         fill: '#2ECC40',
         stroke: '#FFFFFF',
         'stroke-width': 1.5,
-        opacity: hidden ? 0 : this.getOpacity()
+        opacity: chipOpacity
       });
       var text = paper.text(
         layout.x + layout.width / 2,
@@ -536,7 +541,7 @@ class VisNode extends VisBase {
         'font-size': 10,
         'font-family': FILE_FONT,
         fill: '#111111',
-        opacity: hidden ? 0 : this.getOpacity()
+        opacity: chipOpacity
       });
 
       [rect, text].forEach(function(rObj) {
@@ -566,16 +571,23 @@ class VisNode extends VisBase {
       if (!chip) {
         return;
       }
-      chip.rect.stop().animate(Object.assign({
+      var rectAttrs = Object.assign({
         x: layout.x,
         y: layout.y,
         width: layout.width,
         height: layout.height
-      }, extraAttr), speed, easing);
-      chip.text.stop().animate(Object.assign({
+      }, extraAttr);
+      var textAttrs = Object.assign({
         x: layout.x + layout.width / 2,
         y: layout.y + layout.height / 2
-      }, extraAttr), speed, easing);
+      }, extraAttr);
+      if (layout.hidden) {
+        rectAttrs.opacity = 0;
+        textAttrs.opacity = 0;
+      }
+      chip.text.attr({ text: layout.label });
+      chip.rect.stop().animate(rectAttrs, speed, easing);
+      chip.text.stop().animate(textAttrs, speed, easing);
     });
   }
 
