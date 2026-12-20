@@ -47,7 +47,7 @@ function openFileEditor(filename, currentValue) {
     saveBtn.type = 'button';
     saveBtn.textContent = 'Guardar';
     saveBtn.style.cssText =
-      'padding:6px 12px;border-radius:4px;border:1px solid #22c55e;background:#16a34a;color:#fff;cursor:pointer;font-weight:bold;';
+      'padding:6px 12px;border-radius:4px;border:1px solid #14532d;background:#166534;color:#fff;cursor:pointer;font-weight:bold;';
 
     var cleanup = function(result) {
       document.removeEventListener('keydown', onKey);
@@ -61,8 +61,19 @@ function openFileEditor(filename, currentValue) {
       resolve(result);
     };
 
+    var focusable = [input, cancelBtn, saveBtn];
     var onKey = function(e) {
-      if (e.key === 'Escape') {
+      if (e.key === 'Tab') {
+        var idx = focusable.indexOf(document.activeElement);
+        if (idx === -1) {
+          idx = 0;
+        }
+        e.preventDefault();
+        var nextIdx = e.shiftKey
+          ? (idx - 1 + focusable.length) % focusable.length
+          : (idx + 1) % focusable.length;
+        focusable[nextIdx].focus();
+      } else if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         cleanup(null);
@@ -84,7 +95,14 @@ function openFileEditor(filename, currentValue) {
     overlay.appendChild(card);
     document.body.appendChild(overlay);
     input.focus();
-    input.select();
+    var hasConflict = input.value.indexOf('<<<<<<<') !== -1 &&
+      input.value.indexOf('=======') !== -1 &&
+      input.value.indexOf('>>>>>>>') !== -1;
+    if (hasConflict) {
+      input.setSelectionRange(0, 0);
+    } else {
+      input.select();
+    }
   });
 }
 

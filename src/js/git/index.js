@@ -638,16 +638,25 @@ GitEngine.prototype.makeBranchOnOriginAndTrack = function(branchName, target) {
 };
 
 GitEngine.prototype.setLocalToTrackRemote = function(localBranch, remoteBranch) {
-  localBranch.setRemoteTrackingBranchID(remoteBranch.get('id'));
+  var prevTracking = localBranch.getRemoteTrackingBranchID();
+  var remoteId = remoteBranch.get('id');
+  localBranch.setRemoteTrackingBranchID(remoteId);
 
-  if (!this.command) {
-    // during init we have no command
+  if (!this.command || prevTracking === remoteId) {
+    // during init we have no command, or tracking was already identical
     return;
+  }
+
+  var displayRemote = remoteId;
+  if (typeof document !== 'undefined' && document.body &&
+      document.body.classList && document.body.classList.contains('incrustado') &&
+      displayRemote.indexOf('o/') === 0) {
+    displayRemote = 'origin/' + displayRemote.slice(2);
   }
 
   this.command.addWarning(intl.str('git-warning-tracking', {
     localBranch: localBranch.get('id'),
-    remoteBranch: remoteBranch.get('id')
+    remoteBranch: displayRemote
   }));
 };
 
