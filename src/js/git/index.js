@@ -382,8 +382,10 @@ GitEngine.prototype.instantiateFromTree = function(tree, options) {
     Object.keys(this.workingChanges).length > 0;
 
   // Opt-in clone semantics (see constructor comment). A level flips this on
-  // via its startTree; cloneFromOrigin() clears it once `git clone` runs.
-  this.clonePending = !!tree.clonePending;
+  // via its startTree or `sinClonar: true`; cloneFromOrigin() clears it once `git clone` runs.
+  var levelBlob = this.getLevelBlob ? this.getLevelBlob() : {};
+  this.clonePending = !!tree.clonePending ||
+    (!options.preserveOrigin && !this.localRepo && !!levelBlob.sinClonar);
 
   this.gitVisuals.gitReady = false;
   this.branchCollection.each(function(branch) {
@@ -1002,6 +1004,33 @@ GitEngine.prototype.makeCommit = function(parents, id, options) {
   return commit;
 };
 
+GitEngine.prototype.getLevelBlob = function() {
+  if (this.levelBlob) {
+    return this.levelBlob;
+  }
+  if (this.gitVisuals && typeof this.gitVisuals.getLevelBlob === 'function') {
+    return this.gitVisuals.getLevelBlob() || {};
+  }
+  return {};
+};
+
+GitEngine.prototype.getRevertID = function(oldId) {
+  var blob = this.getLevelBlob();
+  var embedded = typeof document !== 'undefined' &&
+    Boolean(document.body && document.body.classList && document.body.classList.contains('incrustado'));
+  if (!embedded && !blob.revertPrefijo) {
+    return this.rebaseAltID(oldId);
+  }
+  var prefix = typeof blob.revertPrefijo === 'string' ? blob.revertPrefijo : '-';
+  var candidate = prefix + oldId;
+  var n = 2;
+  while (this.refs[candidate]) {
+    candidate = prefix + oldId + '-' + n;
+    n++;
+  }
+  return candidate;
+};
+
 GitEngine.prototype.revert = function(whichCommits) {
   // resolve the commits we will rebase
   var toRevert = whichCommits.map(function(stringRef) {
@@ -1020,7 +1049,7 @@ GitEngine.prototype.revert = function(whichCommits) {
   var base = this.getCommitFromRef('HEAD');
   // each step makes a new commit
   var chainStep = function(oldCommit) {
-    var newId = this.rebaseAltID(oldCommit.get('id'));
+    var newId = this.getRevertID(oldCommit.get('id'));
     var commitMessage = intl.str('git-revert-msg', {
       oldCommit: this.resolveName(oldCommit),
       oldMsg: oldCommit.get('commitMessage')
@@ -2643,7 +2672,7 @@ GitEngine.prototype.rebaseFinish = function(
   var hasStartedChain = false;
   // each step makes a new commit
   var chainStep = function(oldCommit) {
-    var newId = this.rebaseAltID(oldCommit.get('id'));
+    var newId = this.getRevertID(oldCommit.get('id'));
     var parents;
     if (!options.preserveMerges || !hasStartedChain) {
       // easy logic since we just have a straight line
