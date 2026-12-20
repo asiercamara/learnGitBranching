@@ -1,5 +1,7 @@
 // VisBase - converted from Backbone.Model to ES6 class
 
+var embed = require('../util/embed');
+
 class VisBase {
   constructor(options = {}) {
     this._events = {};
@@ -74,7 +76,7 @@ class VisBase {
   }
 
   animateToAttr(attr, speed, easing) {
-    if (speed === 0) {
+    if (speed === 0 || embed.prefersReducedMotion()) {
       this.setAttr(attr, /* instant */ true);
       return;
     }
@@ -86,7 +88,7 @@ class VisBase {
 
   setAttrBase(keys, attr, instant, speed, easing) {
     keys.forEach(function(key) {
-      if (instant) {
+      if (instant || embed.prefersReducedMotion()) {
         this.get(key).attr(attr[key]);
       } else {
         this.get(key).stop();

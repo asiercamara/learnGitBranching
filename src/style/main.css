@@ -537,12 +537,15 @@ div.toolbar > div.controls div.box.flex1 {
   text-align: center;
 }
 
-div.toolbar > div.controls div.box.flex1 div {
+div.toolbar > div.controls div.box.flex1 div,
+div.toolbar > div.controls div.box.flex1 button.close {
   border-radius: 100%;
   display: inline-block;
   width: 12px;
   height: 12px;
   margin: 1px 0 0 1px;
+  padding: 0;
+  border: 0;
   position: relative;
   text-indent: -9999px;
   cursor: default;
@@ -561,19 +564,20 @@ div.toolbar > div.controls div.box.flex1 div:hover {
 
 }
 
-div.ui-draggable div.controls div.box.flex1 div {
+div.ui-draggable div.controls div.box.flex1 div,
+div.ui-draggable div.controls div.box.flex1 button.close {
   cursor: pointer;
 }
 
-div.modalTerminal div.close {
+div.modalTerminal .close {
   cursor: pointer !important;
 }
 
-div.controls div.box.flex1 div.close {
+div.controls div.box.flex1 .close {
   background-color: #fb625f;
 }
 
-div.controls div.box.flex1 div.close[data-tooltip]:hover:after {
+div.controls div.box.flex1 .close[data-tooltip]:hover:after {
   background: #222;
   border-radius: 3px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
@@ -962,6 +966,227 @@ p.commandLine span.prompt {
   border: 0;
   font-family: inherit;
   font-size: 11px;
+}
+
+/* =========================================================================
+ * Embedded mode (?incrustado=1): 3 fixed non-overlapping zones for curso-git
+ * ========================================================================= */
+#visStack {
+  min-width: 0;
+  min-height: 0;
+}
+
+.visPanel {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.visPanelHeader {
+  display: none;
+}
+
+.embedVisCanvas {
+  display: none;
+}
+
+body.incrustado .github-corner,
+body.incrustado #helperBarMount,
+body.incrustado #commandLineHistory > .toolbar,
+body.incrustado #levelToolbarMount,
+body.incrustado #goalPlaceholder,
+body.incrustado #mainVisSpace .modeText {
+  display: none !important;
+}
+
+body.incrustado #interfaceWrapper {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+body.incrustado #controls {
+  flex: 0 0 clamp(360px, 38%, 450px);
+  width: clamp(360px, 38%, 450px);
+  max-width: 45%;
+  min-width: 340px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #2f3338;
+  border-right: 2px solid #1e2125;
+}
+
+body.incrustado #commandLineHistory {
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body.incrustado #terminal {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 12px;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+body.incrustado #commandDisplay {
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+body.incrustado #commandLineBar {
+  flex: 0 0 auto;
+  padding: 8px 12px 10px;
+  font-size: 18px;
+  line-height: 1.35;
+  background: #25282c;
+}
+
+body.incrustado #commandLineBar #prompt {
+  min-height: 26px;
+}
+
+body.incrustado #commandLineBar #prompt span.promptSign {
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+body.incrustado #commandLineBar #prompt span.cursor {
+  display: none;
+}
+
+body.incrustado #commandLineBar p.command,
+body.incrustado #shadow {
+  font-size: 18px;
+  line-height: 1.35;
+  margin-left: 20px;
+}
+
+body.incrustado #shadow {
+  left: 20px;
+  bottom: 0;
+}
+
+body.incrustado #visStack {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+body.incrustado .visPanel {
+  flex: 1 1 50%;
+  height: 50%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-bottom: 2px solid #1e2125;
+}
+
+body.incrustado .visPanel:last-child {
+  border-bottom: none;
+}
+
+body.incrustado #mainVisPanel {
+  background: #5cbcfc;
+}
+
+body.incrustado #goalEmbedPanel {
+  background: #462d47;
+}
+
+body.incrustado .visPanelHeader {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  background: #25282c;
+  color: #f0f4f8;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid #3c434c;
+  z-index: 3;
+}
+
+body.incrustado #goalEmbedHeader {
+  background: #352036;
+  border-bottom-color: #5b3b5d;
+}
+
+body.incrustado .visPanelHeader .visLabelLocal {
+  flex: 1 1 auto;
+  padding: 5px 12px;
+}
+
+body.incrustado .visPanelHeader .visLabelOrigin {
+  display: none;
+  flex: 1 1 50%;
+  padding: 5px 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+body.incrustado .visPanel.has-origin .visPanelHeader .visLabelLocal {
+  flex: 1 1 50%;
+}
+
+body.incrustado .visPanel.has-origin .visPanelHeader .visLabelOrigin {
+  display: block;
+}
+
+body.incrustado #mainVisSpace,
+body.incrustado #goalEmbedSpace {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body.incrustado #goalEmbedSpace {
+  background: #543456;
+}
+
+body.incrustado .embedVisCanvas {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+body.incrustado .embedVisCanvas svg {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transitionAll,
+  .transitionAllSlow,
+  .transitionOpacity,
+  .transitionTransform,
+  .commandSyntaxBar,
+  .csb-chip {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 /* The textarea that collects input stays inside the command line bar,

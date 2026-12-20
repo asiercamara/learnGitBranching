@@ -5,6 +5,7 @@ var TagCollection = Collections.TagCollection;
 var EventBaton = require('../util/eventBaton').EventBaton;
 
 var GitVisuals = require('../visuals').GitVisuals;
+var embed = require('../util/embed');
 
 // Simple event emitter for customEvents
 function createEventEmitter() {
@@ -151,9 +152,15 @@ class Visualization {
 
   clearOrigin() {
     delete this.originVis;
+    if (embed.isEmbedded()) {
+      embed.syncOriginHeader(this.options.isGoalVis ? 'goalEmbedPanel' : 'mainVisPanel', false);
+    }
   }
 
   makeOrigin(options) {
+    if (embed.isEmbedded()) {
+      embed.syncOriginHeader(this.options.isGoalVis ? 'goalEmbedPanel' : 'mainVisPanel', true);
+    }
     // oh god, here we go. We basically do a bizarre form of composition here,
     // where this visualization actually contains another one of itself.
     this.originVis = new Visualization(Object.assign(
@@ -209,14 +216,19 @@ class Visualization {
     this.originToo('setTreeOpacity', arguments);
   }
 
-  getAnimationTime() { return 300; }
+  getAnimationTime() { return embed.getAnimationTime(300); }
 
   fadeTreeIn() {
     this.shown = true;
     if (!this.paper) {
       return;
     }
-    $(this.paper.canvas).animate({opacity: 1}, this.getAnimationTime());
+    var duration = this.getAnimationTime();
+    if (duration === 0) {
+      $(this.paper.canvas).stop(true).css('opacity', 1);
+    } else {
+      $(this.paper.canvas).animate({opacity: 1}, duration);
+    }
 
     this.originToo('fadeTreeIn', arguments);
   }
@@ -224,7 +236,12 @@ class Visualization {
   fadeTreeOut() {
     this.shown = false;
     if (this.paper && this.paper.canvas) {
-      $(this.paper.canvas).animate({opacity: 0}, this.getAnimationTime());
+      var duration = this.getAnimationTime();
+      if (duration === 0) {
+        $(this.paper.canvas).stop(true).css('opacity', 0);
+      } else {
+        $(this.paper.canvas).animate({opacity: 0}, duration);
+      }
     }
     this.originToo('fadeTreeOut', arguments);
   }
