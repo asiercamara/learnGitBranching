@@ -27,6 +27,23 @@ TreeCompare.isCommitAncestor = function(tree, branchCommitId, requiredCommitId) 
   return false;
 };
 
+TreeCompare.trimBlankLines = function(val) {
+  if (typeof val !== 'string') {
+    return val;
+  }
+  return val.replace(/^(?:[ \t]*\r?\n)+|(?:\r?\n[ \t]*)+$/g, '');
+};
+
+TreeCompare.matchesExpectedValue = function(actual, expected) {
+  var normActual = TreeCompare.trimBlankLines(actual);
+  if (Array.isArray(expected)) {
+    return expected.some(function(item) {
+      return normActual === TreeCompare.trimBlankLines(item);
+    });
+  }
+  return normActual === TreeCompare.trimBlankLines(expected);
+};
+
 TreeCompare.compareDeclarative = function(levelBlob, treeToCompare) {
   var spec = levelBlob.comparar;
   var tree = this.convertTreeSafe(treeToCompare);
@@ -40,6 +57,27 @@ TreeCompare.compareDeclarative = function(levelBlob, treeToCompare) {
   }
   if (spec.stashVacio && Array.isArray(tree.stashStack) && tree.stashStack.length > 0) {
     return false;
+  }
+  if (spec.mesa && typeof spec.mesa === 'object') {
+    var working = tree.workingChanges || {};
+    var expectedMesaKeys = Object.keys(spec.mesa).sort();
+    var actualMesaKeys = Object.keys(working).sort();
+    if (expectedMesaKeys.length !== actualMesaKeys.length) {
+      return false;
+    }
+    for (var m = 0; m < expectedMesaKeys.length; m++) {
+      var mKey = expectedMesaKeys[m];
+      if (actualMesaKeys[m] !== mKey) {
+        return false;
+      }
+      var entry = fileState.normalizeChangeEntry(working[mKey]);
+      if (!entry || entry.estado !== 'modified') {
+        return false;
+      }
+      if (!TreeCompare.matchesExpectedValue(entry.valor, spec.mesa[mKey])) {
+        return false;
+      }
+    }
   }
   var checkBranches = function(branchSpecs, targetTree) {
     if (!branchSpecs) {
@@ -66,13 +104,7 @@ TreeCompare.compareDeclarative = function(levelBlob, treeToCompare) {
         var fNames = Object.keys(bSpec.archivos);
         for (var k = 0; k < fNames.length; k++) {
           var fname = fNames[k];
-          var expected = bSpec.archivos[fname];
-          var actual = filesAtTip[fname];
-          if (Array.isArray(expected)) {
-            if (expected.indexOf(actual) === -1) {
-              return false;
-            }
-          } else if (actual !== expected) {
+          if (!TreeCompare.matchesExpectedValue(filesAtTip[fname], bSpec.archivos[fname])) {
             return false;
           }
         }

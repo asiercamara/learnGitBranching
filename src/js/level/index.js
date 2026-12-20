@@ -603,7 +603,9 @@ class Level extends Sandbox {
       return;
     }
 
-    var current = this.mainVis.gitEngine.printTree();
+    var current = this.level.comparar
+      ? this.mainVis.gitEngine.exportTreeString()
+      : this.mainVis.gitEngine.printTree();
     var solved = TreeCompare.dispatchFromLevel(this.level, current);
 
     if (!solved) {

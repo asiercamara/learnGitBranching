@@ -1020,9 +1020,9 @@ body.incrustado #interfaceWrapper {
 }
 
 body.incrustado #controls {
-  flex: 0 0 clamp(360px, 38%, 450px);
-  width: clamp(360px, 38%, 450px);
-  max-width: 45%;
+  flex: 0 0 clamp(340px, 32%, 400px);
+  width: clamp(340px, 32%, 400px);
+  max-width: 400px;
   min-width: 340px;
   height: 100%;
   display: flex;
