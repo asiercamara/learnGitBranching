@@ -517,10 +517,28 @@ class Level extends Sandbox {
   undo() {
     // only pop a command off gitCommandsIssued if there's really a tree
     // snapshot for the base class's undo to restore -- see #1298
-    if (undoBookkeeping.shouldPopIssuedCommand(this.undoStack)) {
+    var hadSnapshot = this.undoStack.length > 0;
+    if (undoBookkeeping.shouldPopIssuedCommand(this.undoStack, this.undoCounts)) {
       this.gitCommandsIssued.pop();
     }
+    if (Array.isArray(this.undoCounts) && this.undoCounts.length > 0) {
+      this.undoCounts.pop();
+    }
     super.undo.apply(this, arguments);
+    if (hadSnapshot && embed.isEmbedded()) {
+      this.syncSolvedFromCurrentTree();
+    }
+  }
+
+  syncSolvedFromCurrentTree() {
+    if (!this.level || !this.mainVis || !this.mainVis.gitEngine) {
+      this.solved = false;
+      return;
+    }
+    var current = this.level.comparar
+      ? this.mainVis.gitEngine.exportTreeString()
+      : this.mainVis.gitEngine.printTree();
+    this.solved = Boolean(TreeCompare.dispatchFromLevel(this.level, current));
   }
 
   beforeCommandCB(command) {
@@ -535,6 +553,9 @@ class Level extends Sandbox {
     if (command.get('isTeam') || command.get('silent')) {
       return;
     }
+    if (!Array.isArray(this.undoCounts)) {
+      this.undoCounts = [];
+    }
     // only count/record a command if it actually changed the tree -- a
     // command that "counts" by name (e.g. an interactive rebase) but was
     // cancelled or was a no-op reorder must not push a real undo entry,
@@ -542,15 +563,18 @@ class Level extends Sandbox {
     undoBookkeeping.recordCommand({
       gitCommandsIssued: this.gitCommandsIssued,
       undoStack: this.undoStack,
+      undoCounts: this.undoCounts,
       treeBefore: this._treeBeforeCommand,
       treeAfter: this.mainVis.gitEngine.exportTreeString(),
       rawStr: command.get('rawStr'),
-      counts: this.doesCommandCountTowardsTotal(command)
+      counts: this.doesCommandCountTowardsTotal(command),
+      alwaysOnChange: embed.isEmbedded()
     });
   }
 
   resetSilent() {
     this.gitCommandsIssued = [];
+    this.undoCounts = [];
     this.isShowingSolution = false;
     this.wasResetAfterSolved = false;
     this.solved = false;
@@ -558,10 +582,17 @@ class Level extends Sandbox {
   }
 
   undoSilent() {
-    if (undoBookkeeping.shouldPopIssuedCommand(this.undoStack)) {
+    var hadSnapshot = this.undoStack.length > 0;
+    if (undoBookkeeping.shouldPopIssuedCommand(this.undoStack, this.undoCounts)) {
       this.gitCommandsIssued.pop();
     }
+    if (Array.isArray(this.undoCounts) && this.undoCounts.length > 0) {
+      this.undoCounts.pop();
+    }
     super.undoSilent();
+    if (hadSnapshot && embed.isEmbedded()) {
+      this.syncSolvedFromCurrentTree();
+    }
   }
 
   runTeamCommand(orden) {
@@ -598,7 +629,9 @@ class Level extends Sandbox {
       return;
     }
     if (this.solved) {
-      command.addWarning(intl.str('already-solved'));
+      if (!embed.isEmbedded()) {
+        command.addWarning(intl.str('already-solved'));
+      }
       defer.resolve();
       return;
     }

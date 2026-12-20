@@ -4,6 +4,7 @@ var { createEvents } = require('../util/eventEmitter');
 var util = require('../util');
 var intl = require('../intl');
 var embed = require('../util/embed');
+var embeddedStatus = require('../util/embeddedStatus');
 var appLoading = require('../util/appLoading');
 var Main = require('../app');
 var Errors = require('../util/errors');
@@ -231,11 +232,7 @@ class Sandbox {
     if (!embed.isEmbedded() || !command || command.get('silent')) {
       return;
     }
-    var errObj = command.get('error');
-    var errorMsg = null;
-    if (errObj && !(errObj instanceof Errors.CommandResult) && !(errObj instanceof Errors.Warning)) {
-      errorMsg = (typeof errObj.get === 'function' ? errObj.get('msg') : null) || String(errObj);
-    }
+    var status = embeddedStatus.classifyOrder(command, Errors);
     var arbol = null;
     if (this.mainVis && this.mainVis.gitEngine && this.mainVis.gitEngine.exportTree) {
       try {
@@ -247,9 +244,32 @@ class Sandbox {
     embed.postToParent({
       tipo: 'lgb:orden',
       orden: command.get('rawStr'),
-      error: errorMsg,
+      error: status.error,
+      resultado: status.resultado,
+      codigo: status.codigo,
       arbol: arbol,
-      resuelto: Boolean(this.solved)
+      resuelto: Boolean(this.solved),
+      deshacibles: this.undoStack ? this.undoStack.length : 0
+    });
+  }
+
+  emitEmbeddedState() {
+    if (!embed.isEmbedded()) {
+      return;
+    }
+    var arbol = null;
+    if (this.mainVis && this.mainVis.gitEngine && this.mainVis.gitEngine.exportTree) {
+      try {
+        arbol = this.mainVis.gitEngine.exportTree();
+      } catch (e) {
+        arbol = null;
+      }
+    }
+    embed.postToParent({
+      tipo: 'lgb:estado',
+      arbol: arbol,
+      resuelto: Boolean(this.solved),
+      deshacibles: this.undoStack ? this.undoStack.length : 0
     });
   }
 
@@ -540,11 +560,32 @@ class Sandbox {
       command.finishWith(deferred);
       return;
     }
+    if (embed.isEmbedded()) {
+      var headFiles = engine.getFilesAtCommit(engine.getCommitFromRef('HEAD'));
+      var existsInWorking = engine.workingChanges && engine.workingChanges[filename] !== undefined;
+      var existsInHead = headFiles && headFiles[filename] !== undefined;
+      if (!existsInWorking && !existsInHead) {
+        command.set('embeddedCode', 'archivo-no-existe');
+        command.set('error', new Errors.GitError({
+          msg: "fatal: pathspec '" + filename + "' did not match any files"
+        }));
+        deferred.resolve();
+        return;
+      }
+    }
     var currentVal = engine.getWorkingFileValue(filename);
     var fileEditorModal = require('../views/fileEditorModal');
     fileEditorModal.openFileEditor(filename, currentVal).then(function(newVal) {
       if (newVal !== null && newVal !== undefined) {
+        var beforeTree = engine.exportTreeString();
         engine.editFile(filename, newVal);
+        var afterTree = engine.exportTreeString();
+        if (afterTree !== beforeTree) {
+          this.undoStack.push(beforeTree);
+          if (Array.isArray(this.undoCounts)) {
+            this.undoCounts.push(false);
+          }
+        }
         if (this.mainVis.gitVisuals && this.mainVis.gitVisuals.visStagingArea) {
           this.mainVis.gitVisuals.visStagingArea.refresh();
         }

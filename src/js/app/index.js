@@ -126,10 +126,16 @@ var initEmbeddedBridge = function(sandbox) {
           active.resetSilent();
         }
         events.trigger('commandBox_setText', '');
+        if (active && typeof active.emitEmbeddedState === 'function') {
+          active.emitEmbeddedState();
+        }
         break;
       case 'curso:deshacer':
         if (active && typeof active.undoSilent === 'function') {
           active.undoSilent();
+        }
+        if (active && typeof active.emitEmbeddedState === 'function') {
+          active.emitEmbeddedState();
         }
         break;
       case 'curso:escribir':

@@ -1,5 +1,6 @@
 
 var intl = require('../intl');
+var embed = require('../util/embed');
 
 var AnimationFactory = require('../visuals/animation/animationFactory').AnimationFactory;
 var AnimationQueue = require('../visuals/animation').AnimationQueue;
@@ -893,6 +894,14 @@ GitEngine.prototype.validateBranchName = function(name) {
 GitEngine.prototype.validateAndMakeBranch = function(id, target) {
   id = this.validateBranchName(id);
   if (this.doesRefExist(id)) {
+    if (embed.isEmbedded()) {
+      if (this.command && typeof this.command.set === 'function') {
+        this.command.set('embeddedCode', 'rama-ya-existe');
+      }
+      throw new GitError({
+        msg: "fatal: a branch named '" + id + "' already exists"
+      });
+    }
     throw new GitError({
       msg: intl.str(
         'bad-branch-name',
@@ -2229,6 +2238,38 @@ GitEngine.prototype.commit = function(options) {
 
   if (this.pendingOperation && this.pendingOperation.type === 'merge') {
     return this.continuePendingOperation('merge');
+  }
+  if (this.pendingOperation && this.pendingOperation.type === 'rebase' && embed.isEmbedded()) {
+    if (this.hasConflicts()) {
+      if (this.command && typeof this.command.set === 'function') {
+        this.command.set('embeddedCode', 'conflicto-sin-resolver');
+      }
+      throw new GitError({
+        msg: 'error: you must edit all merge conflicts and then mark them as resolved using git add'
+      });
+    }
+    if (this.pendingOperation.currentCommitted) {
+      if (this.command && typeof this.command.set === 'function') {
+        this.command.set('embeddedCode', 'nada-que-guardar');
+      }
+      throw new CommandResult({
+        msg: intl.str('git-status-nothing-staged')
+      });
+    }
+    var rbCambios = this.collectStagedCambios();
+    var rbChanged = Object.keys(rbCambios).sort();
+    var rbBase = this.getCommitFromRef('HEAD');
+    var rbCommit = this.makeCommit([rbBase], this.pendingOperation.currentNewId || null, {
+      commitMessage: this.pendingOperation.currentMsg || 'Resolved rebase',
+      changedFiles: rbChanged.length ? rbChanged : undefined,
+      cambios: rbChanged.length ? rbCambios : undefined,
+    });
+    this.setTargetLocation('HEAD', rbCommit);
+    this.clearStagedChanges();
+    this.pendingOperation = Object.assign({}, this.pendingOperation, {
+      currentCommitted: true,
+    });
+    return rbCommit;
   }
   if (this.pendingOperation) {
     throw new GitError({
@@ -3806,23 +3847,35 @@ GitEngine.prototype.editFile = function(path, newValue) {
 // stage the given paths, or (when paths is empty) everything modified/conflicted
 GitEngine.prototype.addFiles = function(paths) {
   var toStage;
+  var unchangedCount = 0;
+  var stagedAny = false;
   if (!paths || !paths.length) {
     toStage = this.getUnstagedChanges().concat(this.getConflictedChanges());
   } else {
+    var headFiles = (embed.isEmbedded() && this.isFileContentMode())
+      ? this.getFilesAtCommit(this.getCommitFromRef('HEAD'))
+      : null;
+    toStage = [];
     for (var i = 0; i < paths.length; i++) {
-      if (this.workingChanges[paths[i]] === undefined) {
+      var p = paths[i];
+      if (this.workingChanges[p] === undefined) {
+        if (headFiles && headFiles[p] !== undefined) {
+          unchangedCount++;
+          continue;
+        }
         throw new GitError({
-          msg: "fatal: pathspec '" + paths[i] + "' did not match any files"
+          msg: "fatal: pathspec '" + p + "' did not match any files"
         });
       }
+      toStage.push(p);
     }
-    toStage = paths;
   }
   toStage.forEach(function(path) {
     var existing = this.workingChanges[path];
     if (existing === undefined) {
       return;
     }
+    stagedAny = true;
     if (typeof existing === 'object' && existing !== null) {
       this.workingChanges[path] = {
         estado: 'staged',
@@ -3833,6 +3886,10 @@ GitEngine.prototype.addFiles = function(paths) {
       this.workingChanges[path] = 'staged';
     }
   }, this);
+  if (embed.isEmbedded() && !stagedAny && unchangedCount > 0 &&
+      this.command && typeof this.command.set === 'function') {
+    this.command.set('embeddedCode', 'archivo-sin-cambios');
+  }
 };
 
 // git restore: undo working-dir / staging changes without touching history
@@ -4001,13 +4058,18 @@ GitEngine.prototype.continuePendingOperation = function(expectedType) {
     return mergeCommit;
   }
 
-  var stepCommit = this.makeCommit([base], op.currentNewId || null, {
-    commitMessage: op.currentMsg || ('Resolved ' + expectedType),
-    changedFiles: changedFiles.length ? changedFiles : undefined,
-    cambios: changedFiles.length ? cambios : undefined,
-  });
-  this.setTargetLocation('HEAD', stepCommit);
-  this.clearStagedChanges();
+  var stepCommit;
+  if (op.currentCommitted) {
+    stepCommit = base;
+  } else {
+    stepCommit = this.makeCommit([base], op.currentNewId || null, {
+      commitMessage: op.currentMsg || ('Resolved ' + expectedType),
+      changedFiles: changedFiles.length ? changedFiles : undefined,
+      cambios: changedFiles.length ? cambios : undefined,
+    });
+    this.setTargetLocation('HEAD', stepCommit);
+    this.clearStagedChanges();
+  }
 
   var remaining = (op.remainingCommitIds || []).slice();
   while (remaining.length) {
@@ -4026,6 +4088,7 @@ GitEngine.prototype.continuePendingOperation = function(expectedType) {
         remainingCommitIds: remaining,
         currentNewId: this.rebaseAltID(nextId),
         currentMsg: nextCommit.get('commitMessage'),
+        currentCommitted: false,
       });
       throw new GitError({
         msg: 'CONFLICT (content): Merge conflict in ' + Object.keys(res.conflicts).join(', ')
