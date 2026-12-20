@@ -647,8 +647,15 @@ div.commandLineWarnings p i.icon-exclamation-sign {
   margin-right: 5px;
 }
 
+div.reactCommandView p.commandLine {
+  position: relative;
+  padding-right: 92px;
+}
+
 p.commandLine span.icons {
-  float: right;
+  position: absolute;
+  top: 0;
+  right: 0;
 }
 
 p.commandLine span.icons i:last-child {
