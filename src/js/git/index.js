@@ -3080,7 +3080,7 @@ GitEngine.prototype.rebaseFinish = function(
   var hasStartedChain = false;
   // each step makes a new commit
   var chainStep = function(oldCommit) {
-    var newId = this.getRevertID(oldCommit.get('id'));
+    var newId = this.rebaseAltID(oldCommit.get('id'));
     var parents;
     if (!options.preserveMerges || !hasStartedChain) {
       // easy logic since we just have a straight line

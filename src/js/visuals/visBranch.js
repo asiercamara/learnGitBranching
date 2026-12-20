@@ -281,7 +281,7 @@ class VisBranch extends VisBase {
       // this only occurs when we are generating graphics inside of
       // a new Branch instantiation, so we need to force the update
       this.gitVisuals.calcBranchStacks();
-      return this.getBranchStackArray();
+      return this.gitVisuals.branchStackMap[this.getCommitID()] || [];
     }
     return arr;
   }
