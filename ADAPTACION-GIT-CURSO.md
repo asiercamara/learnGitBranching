@@ -1,75 +1,99 @@
-# Adaptación de LearnGitBranching para `git-curso`
+# Adaptación y changelog del fork de LearnGitBranching para `git-curso`
 
-> Fork: `https://github.com/asiercamara/learnGitBranching.git` · Rama: **`git-curso`** · Base `upstream/main`: `a8ff3b66` · Último commit de código: `347a462a`
+> Fork: `https://github.com/asiercamara/learnGitBranching.git` · Rama de integración: **`develop`** · Base `upstream/main`: `a8ff3b66` · Última PR de código: **PR #13 (`55b54a23`)**
 >
-> Este fork **no enviará PRs al proyecto original** (`pcottle/learnGitBranching`). Se mantiene como submódulo de `git-curso` en `vendor/learnGitBranching/` bajo licencia **MIT** (`LICENSE.md` conservado).
+> Este fork **no enviará PRs al proyecto original** (`pcottle/learnGitBranching`). Se mantiene como submódulo de `git-curso` en `vendor/learnGitBranching/` bajo licencia **MIT** (`LICENSE.md` conservado y copiado a `build/`).
 
 ---
 
-## 1. Objetivo de `git-curso`
+## 1. Objetivo de la integración
 
-**`git-curso`** (`https://git-curso.exitcode.cc`) es una web interactiva en español (Vue 3 + TypeScript + Pinia + Vite + Bun) pensada para enseñar Git desde cero a personas sin base técnica: cada commit es una foto del cartel de un festival ficticio colgada de una cuerda, con motor inmutable validado contra Git real, conflictos campo a campo, `stash`, Pull Requests, ramas protegidas y Gitflow. Se maneja con botones (sin terminal obligatorio).
-
-### Por qué se integra LearnGitBranching
-LearnGitBranching aporta, en una subruta del mismo despliegue estático (`https://git-curso.exitcode.cc/learnGitBranching/`), un **entorno de práctica con terminal real** para operaciones puras de grafo que complementan a `git-curso`:
-
-- `git cherry-pick`
-- `detached HEAD` y referencias relativas (`^`, `~`)
-- `git commit --amend` y `git reset <ref>` / `git revert <ref>` / `git restore [--staged]` *(nota: LGB no simula `--soft` ni `--mixed`)*
-- `git rebase -i` (reordenar y omitir commits; para *squash* existe `git merge --squash`)
-- `git describe` y etiquetas complejas
-- Refspecs avanzados (`push`/`fetch`/`pull origin origen:destino`, `:rama`)
+**`git-curso`** (`https://git-curso.exitcode.cc`) integra LearnGitBranching en una subruta del mismo despliegue estático (`learnGitBranching/index.html`) como entorno de práctica con terminal real embebido en un `<iframe>` (`?locale=es_ES&practica=<id>&incrustado=1`), conservando compatibilidad completa con los 36 niveles originales en modo normal.
 
 ---
 
-## 2. Adaptaciones realizadas en este fork (`a8ff3b66..347a462a`)
+## 2. Changelog completo sobre `upstream/main` (`a8ff3b66..55b54a23`)
+
+Todas las PRs se han mezclado contra `develop` con `--merge` (historial completo conservado) y sus ramas de origen se han eliminado tras el merge.
+
+### Ronda 0 — Base del fork (`PR #1`, `f1f4599d`)
 
 | # | Commit | Qué cambia | Archivos principales |
 |---|---|---|---|
-| 1 | `a9c3f9ba` | Elimina Google Analytics (`gtag.js` `G-SF8FGS1DYX`) y los banners/script promocionales (*BiteRead*, *WaitingFor.AI*). Excluye `biteRead.png` y `waitingFor.png` (~2,1 MB) al copiar `assets/` a `build/` sin borrar los binarios del repo. | `index.html`, `scripts/postbuild.js` |
-| 2 | `7795b84b` | Sustituye `gist_level_id` (GitHub Gist JSONP) por `?practica=<id>`, valida `/^[a-z0-9_-]+$/i`, carga `/practicas/<id>.json` del mismo origen (`credentials: 'same-origin'`), sincroniza con `gitEngineReady` mediante `Promise.all` y ejecuta `importLevelNow <escape(content)>; clear; show goal;`. | `src/js/app/index.js` |
+| 1 | `a9c3f9ba` | Elimina Google Analytics (`gtag.js` `G-SF8FGS1DYX`) y banners/script promocionales (*BiteRead*, *WaitingFor.AI*). Excluye `biteRead.png` y `waitingFor.png` al copiar `assets/` a `build/`. | `index.html`, `scripts/postbuild.js` |
+| 2 | `7795b84b` | Sustituye `gist_level_id` (GitHub Gist JSONP) por `?practica=<id>` (validado con `/^[a-z0-9_-]+$/i`, mismo origen). | `src/js/app/index.js` |
 | 3 | `acf9bd3e` | Ignora `bun.lock` en `.gitignore` manteniendo `yarn.lock` como referencia de `upstream`. | `.gitignore` |
-| 4 | `7d606644` | Elimina `packageManager` y `preinstall` (`check-package-manager.js`) para usar **Bun** directamente. Adapta `dev` (`--port 5174 --base /learnGitBranching/`), `build`, `lint:fix` y añade `build:fast` (sin lanzar Jasmine). | `package.json` |
-| 5 | `07409b08` | Envía `window.parent.postMessage({ tipo: 'lgb:resuelto', id }, window.location.origin)` al resolver un nivel si está embebido (`window.parent !== window`), `window` existe y no es `show solution`. | `src/js/level/index.js` |
-| 6 | `f8aeb88d` | Traduce a `es_ES` las **24** claves `command-description-*` para que `help <comando>` y `show commands` salgan en español. | `src/js/intl/strings.js` |
-| 7 | `b00b5fd6` | Autocompletado inteligente y plantillas de sintaxis en `#shadow` + ciclado con `Tab`: flags desde `optionMap` (sin flags internos), ramas locales/remotas (`o/...`), tags, commits y archivos de `workingChanges`; respeta `disabledMap` y no interfiere con `~`/`^`. | `src/js/commands/autocomplete.js`, `src/js/views/commandViews.js`, `__tests__/autocomplete.spec.js` |
-| 8 | `fb2eb64f` | Añade **barra de sintaxis en vivo y chips clicables** (`CommandSyntaxBar.jsx`) justo encima de `#commandLineBar`: comando activo con descripción `es_ES`, sintaxis, `?` (`help`), píldoras clicables de flags deduplicadas desde `getOptionSpecs()` (estado `.is-used` y espacio automático tras flags con valor), aviso ámbar para comandos en `disabledMap`, chips opcionales `comandosSugeridos` desde el JSON de la práctica y catálogo desplegable `Comandos`. Corrige el ajuste en 1 línea de `#shadow` y el fondo heredado de `code`. | `src/js/react_views/CommandSyntaxBar.jsx`, `index.html`, `src/js/app/index.js`, `src/js/views/commandViews.js`, `src/js/commands/autocomplete.js`, `src/style/main.css`, `__tests__/autocomplete.spec.js` |
-| 9 | `347a462a` | **Auditoría y endurecimiento para `git-curso`:** resiliencia ante JSONs con solo `es_ES` (o sin `name`/`hint`/`startDialog`) y fallback `es_AR`→`es_ES`; `getEnglishName()` seguro para `postMessage`; modal final `NextLevelConfirm` limpio para prácticas externas (y propagación de `disableCancelButton`); validación JSON frente a SPA fallback + modal `practica-load-failed` + fallback automático de `id`; exclusión de `importLevelNow`/`importTreeNow` del historial `↑↓`; traducción **100 % `es_ES`** (94 claves + 13 nuevas, incluyendo `rebase -i`, `GitDemonstrationView`, navegación de diálogos, `fakeTeamwork` y `mergeMR`); correcciones en `autocomplete.js` y `CommandSyntaxBar.jsx` (sin `--soft` en `reset`, hints de `rebase`/`mergeMR`, `--contains` en `branch`, alias `-m`/`--message`, espacio automático en comandos posicionales y ocultación en `hgMode`); exclusión de `assets/font/`, `assets/webfonts/` y `generatedDocs/` en `postbuild.js` (`7,1 MB` → **`5,7 MB`**). | `src/js/intl/index.js`, `src/js/intl/strings.js`, `src/js/level/index.js`, `src/js/views/index.js`, `src/js/views/commandViews.js`, `src/js/views/gitDemonstrationView.js`, `src/js/views/rebaseView.js`, `src/js/app/index.js`, `src/js/git/commands.js`, `src/js/commands/autocomplete.js`, `src/js/react_views/CommandSyntaxBar.jsx`, `index.html`, `scripts/postbuild.js`, `__tests__/autocomplete.spec.js`, `__tests__/intl.spec.js` |
+| 4 | `7d606644` | Elimina `packageManager` y `preinstall` para usar **Bun**; adapta scripts `dev`, `build`, `lint:fix` y añade `build:fast`. | `package.json` |
+| 5 | `07409b08` | Envía `postMessage({ tipo: 'lgb:resuelto', id }, location.origin)` al resolver un nivel embebido. | `src/js/level/index.js` |
+| 6 | `f8aeb88d` | Traduce a `es_ES` las 24 claves `command-description-*`. | `src/js/intl/strings.js` |
+| 7 | `b00b5fd6` | Autocompletado y plantillas de sintaxis en `#shadow` con ciclado `Tab` (respeta `disabledMap`). | `src/js/commands/autocomplete.js`, `src/js/views/commandViews.js`, `__tests__/autocomplete.spec.js` |
+| 8 | `fb2eb64f` | Barra de sintaxis en vivo (`CommandSyntaxBar.jsx`) encima de `#commandLineBar`, píldoras clicables de flags deduplicadas, catálogo `Comandos`, aviso ámbar para `disabledMap` y chips opcionales `comandosSugeridos`. | `src/js/react_views/CommandSyntaxBar.jsx`, `index.html`, `src/style/main.css` |
+| 9 | `347a462a` | Resiliencia ante JSONs solo en `es_ES` (fallback `es_AR`→`es_ES`), modal final limpio en prácticas externas, validación JSON frente a SPA fallback, exclusión de comandos internos del historial `↑↓`, traducción 100 % `es_ES`, ajustes de `autocomplete.js` y exclusión de fuentes/docs sin uso en `postbuild.js` (`7,1 MB` → `5,7 MB`). | `src/js/intl/`, `src/js/level/index.js`, `src/js/views/`, `scripts/postbuild.js` |
+| 10 | `6738a971` | Crea este documento de adaptación. | `ADAPTACION-GIT-CURSO.md` |
 
-### Qué NO se ha tocado
-- Motor Git (`src/js/git/`), visualización SVG (`src/js/visuals/`), niveles originales (`src/levels/`), `vite.config.mjs` (el `--base` va en los scripts), `yarn.lock` y `LICENSE.md`.
+### Ronda 1 — Contrato incrustado, comandos, archivos/conflictos/`stash` y mejoras visuales
+
+| PR | Merge SHA | Bloque | Qué cambia |
+|---|---|---|---|
+| **#2** | `4f9cdede` | Bloque 1: modo incrustado | `?incrustado=1` con layout fijo de 3 zonas sin solapes, `smallCanvas: true`, sin cromo/diálogos/`beforeunload`, `prefers-reduced-motion`, `build:incrustado` (`--base=./`), rutas relativas `../practicas/<id>.json` (`cache: 'no-cache'`), `LICENSE.md` copiado a `build/`, `Esc` → `lgb:salir`, accesibilidad (`aria-label`, `aria-live`, `button.close`, sin `LevelDropdownView`), puente `postMessage` completo (`lgb:listo`/`error`/`orden`/`resuelto`/`salir` ↔ `curso:reiniciar`/`deshacer`/`escribir`/`equipo`). |
+| **#3** | `b13186dd` | Bloque 2: comandos y campos JSON | `push -u`/`--set-upstream`, `push` estricto sin upstream en incrustado/`estricto`, `--force-with-lease`, `push origin <tag>`/`--tags`, `pull --ff-only`/`--no-rebase`, `fetch --prune`/`-p`, `merge --ff-only`, `branch -d` vs `-D`, `tag -a -m`, `log --oneline`/`--graph`/`--all`, `clone <url>`, `restore .`, `add <inexistente>` (`pathspec`), `revert -m 1`, `switch -c --no-track origin/<otra>`, alias `origin/<rama>` → `o/<rama>`, ramas de hasta 30 caracteres, `sinRamas`, `sinSeguimiento`, `protegidas` (error GitLab) y actualización de `autocomplete.js` y `CommandSyntaxBar.jsx`. |
+| **#4** | `4be31048` | Bloque 3: archivos, conflictos, `stash`, `comparar` | Nuevo módulo `src/js/git/fileState.js` (activado con `archivos`/`comparar`), `editar <archivo>` y modal accesible `src/js/views/fileEditorModal.js` (también clicando chips), `git diff`/`--staged`, guarda de `git switch`, conflictos 3-way en `merge`/`pull`/`rebase`/`cherry-pick`/`revert`/`stash pop`, `--continue`/`--abort`, `git reset --merge`, prompt `(main|MERGING) $` / `(main|REBASING) $`, `git stash` (`push -m`/`-u`, `list`, `pop`, `apply`, `drop`) y comparador declarativo `comparar` en `TreeCompare`. |
+| **#5** | `d28c38c2` | Bloque 4: mejoras visuales | `<title>`, `aria-label` y `tabindex="0"` con mensaje de commit en cada círculo; `getRevertID()` (`-C2` en incrustado/`revertPrefijo`); `direccion: "horizontal"`; `sinClonar: true`. |
+
+### Ronda 2 — Bloqueantes, dibujo, paridad con Git y accesibilidad
+
+| PR | Merge SHA | Apartados | Qué cambia |
+|---|---|---|---|
+| **#6** | `8398e18e` | 1.1, 1.2 | `getBranchStackArray()` evita recursión infinita con `sinRamas`/`sinSeguimiento`; `rebaseFinish` vuelve a usar `rebaseAltID` (`C2'`, `C3'`). Test `__tests__/segundaRonda1.spec.js`. |
+| **#7** | `63de5f0e` | 2.1, 2.2, 2.4, 2.5, 2.6 | Barra HTML `#mainMesaBar`/`#goalMesaBar` en español («Tu mesa», «En la próxima foto», «! Conflictos», «Cajón» sin `stash@{0}:`), confinamiento por mitad en `VisBranch`/`VisNode`, `isOriginVis`/`isGoalVis` para `sinClonar`, `--prompt-offset` en `(main|MERGING) $`, `sanitizeCommandHtml()` para escapar `<file>`/`<<<<<<<`/`>>>>>>>` y refresco de mesa tras errores. |
+| **#8** | `9b059727` | 3 (paridad Git) | Guardas de mesa sucia en `stash pop`/`apply`, `merge` (incluido *fast-forward*), `cherry-pick` y `revert`; `rebase` rechaza con cambios sin guardar; `cherry-pick` permite reaplicar commits revertidos; `stash pop` deja la mesa limpia si `HEAD` ya coincide. Test `__tests__/segundaRonda3.spec.js`. |
+| **#9** | `b125e9ce` | 2.3 (horizontal) | Aristas y flechas horizontales en `visEdge.js`, margen derecho ampliado, clamping vertical y rótulos sobre cada fila (`.is-horizontal`). |
+| **#10** | `e8eade01` | 2.7, 5 (a11y) | Contraste AA en «Guardar» (`#166534`), `#terminal` enfocable (`tabindex="0" role="region" aria-label="Historial de comandos"`), focus trap en el editor, cursor al inicio en conflictos, aviso `origin/<rama>` sin duplicar e icono de «hecho» fijado a la primera línea. |
+| **#11** | `aa5dfe87` | Delta (1.3, 1.4, `pull`, `comparar.mesa`, `untracked`, ancho) | `sameCommitOptions()` preserva metadatos en `push`/`pushTags`/`fetchCore`; `afterCommandDefer` usa `exportTreeString()` con `comparar`; `git pull` sin `destination` actualiza todas las `origin/*`; `TreeCompare.trimBlankLines` ignora líneas vacías al principio/final en `comparar.archivos` y `comparar.mesa`; soporte de `comparar.mesa`; `stashPush`/`stashApply` preservan `untracked: true`; `#controls` limitado a `max-width: 400px`; captura de `GitError` en `pullFinishWithMerge`/`Rebase`, normalización de `targetLabel` a string en `merge()` y preservación del icono `!` rojo en `dispatchProcess().whenDone()`. Test `__tests__/segundaRondaDelta.spec.js`. |
+
+### Ronda 3 — Layout vertical con copia del equipo, badge compacto y paridad Git
+
+| PR | Merge SHA | Apartados | Qué cambia |
+|---|---|---|---|
+| **#12** | `e0c50ffb` | 1, 2, 3 | Nuevo `src/js/visuals/splitLayout.js` (vertical con copia del equipo): márgenes exteriores ampliados en `toScreenCoords()`, rótulos hacia fuera (`left`/`right`) y carril central debajo/arriba con flecha vertical; prioridad estricta de ramas sobre chips de archivo (esquivan círculos, ramas, flechas laterales y otros chips, se acortan `18 → 12 → 8` u ocultan); `getBBox()` en `VisBranch.getTextSize()`. Badge de comando compacto (`~33 px`) y `padding-right: 36px` en `div.reactCommandView p.commandLine`. `exportTree()` clona en profundidad `workingChanges` (arregla `--abort` con otro archivo sucio) y `git pull --rebase` rechaza antes de `fetch` con `cannot pull with rebase: You have unstaged changes.`. Test `__tests__/terceraRonda.spec.js`. |
+
+### Ronda 4 — Flechas, punteros y textos de la barra de mesa
+
+| PR | Merge SHA | Apartados | Qué cambia |
+|---|---|---|---|
+| **#13** | `55b54a23` | 1, 2, 3 | `VisBranch.getArrowTransform()` devuelve `''` cuando hay `layoutOverride` (sin rotación de `-35°`) y `getArrowPath()` usa `tailLength = ov ? 12 : 49`; `arrowBoxes` ajustado al recorrido horizontal real. `arrowMode: 'none'` dibuja un puntero triangular corto del color de la etiqueta hacia el círculo del commit. Barra de mesa en modo incrustado: «Tu mesa: **sin cambios**» y «En la próxima foto: **nada todavía**» (sin cambios en modo normal). Test `__tests__/cuartaRonda.spec.js`. |
+
+### Qué NO se ha tocado respecto a `upstream/main`
+- Los 36 niveles originales (`src/levels/`), `vite.config.mjs` (el `--base` va en los scripts), `yarn.lock` y `LICENSE.md`.
 
 ---
 
 ## 3. Contrato con `git-curso`
 
-- **URL de apertura:** `/learnGitBranching/?locale=es_ES&practica=<id>`
-- **Origen de las prácticas:** `/practicas/<id>.json` (en `git-curso`: `public/practicas/<id>.json` → `dist/practicas/<id>.json`).
-- **Campos mínimos del JSON:** `goalTreeString` y `solutionCommand`. Recomendados: `id` (si se omite, el fork usa el `<id>` de `?practica=<id>`), `name.es_ES`, `hint.es_ES`, `startTree`, `startDialog.es_ES`, `compareOnlyMainHashAgnostic`, `disabledMap` y la extensión opcional **`comandosSugeridos`** (`Array<string | { cmd, etiqueta?, sintaxis? }>`).
-- **Aviso al padre (`iframe`):** `{ tipo: 'lgb:resuelto', id: this.level.id || null }` hacia `window.location.origin`.
-- **`localStorage`:** sin colisiones (`git-curso` usa prefijo `git-curso:`).
+- **URL incrustada:** `learnGitBranching/index.html?locale=es_ES&practica=<id>&incrustado=1`
+- **Origen de las prácticas:** `../practicas/<id>.json` (`credentials: 'same-origin'`, `cache: 'no-cache'`).
+- **Campos mínimos del JSON:** `goalTreeString` y `solutionCommand`. Extensiones del fork: `comandosSugeridos`, `sinRamas`, `sinSeguimiento`, `protegidas`, `estricto`, `archivos`, `comparar` (con `mesa` y recorte de líneas vacías), `direccion: "horizontal"`, `sinClonar` y `revertPrefijo`.
+- **Puente `postMessage` (mismo origen):**
+  - Simulador → curso: `lgb:listo`, `lgb:error`, `lgb:orden`, `lgb:resuelto`, `lgb:salir`.
+  - Curso → simulador: `curso:reiniciar`, `curso:deshacer`, `curso:escribir`, `curso:equipo`.
 - **Comandos de desarrollo y build con Bun:**
   ```sh
-  bun install        # instala sin requerir yarn (migra yarn.lock)
-  bun run dev        # http://localhost:5174/learnGitBranching/
-  bun run build:fast # generate + vite build --base=/learnGitBranching/ + postbuild
-  bun run build      # incluye los 510 specs de Jasmine
-  bun run lint       # ESLint (0 errores)
+  bun install              # instala sin requerir yarn (migra yarn.lock)
+  bun run dev              # http://localhost:5174/learnGitBranching/
+  bun run build:incrustado # generate + vite build --base=./ + postbuild (incluye LICENSE.md)
+  bun run build:fast       # generate + vite build --base=/learnGitBranching/ + postbuild
+  bun run test             # Jasmine (565 specs)
+  bun run lint             # ESLint (0 errores)
   ```
 
 ---
 
-## 4. Documentación relacionada (en `git-curso`)
+## 4. Verificación en `55b54a23`
 
-- Plan de integración y checklist de despliegue: `../git-curso/PLAN-INTEGRACION-LEARN-GIT-BRANCHING.md`
-- Guía completa de creación de prácticas (campos, `TreeCompare`, `ModalAlert`, `GitDemonstrationView`, `disabledMap`, `comandosSugeridos` y los 26 comandos Git con sus flags): `../git-curso/GUIA-PRACTICAS-LEARN-GIT-BRANCHING.md`
-
----
-
-## 5. Verificación realizada
-
-- **Jasmine:** 510 specs, 0 fallos (`0,266 s`).
+- **Jasmine:** 565 specs, 0 fallos.
 - **ESLint:** 0 errores (9 warnings preexistentes `no-dupe-keys` en `src/levels/remote/`).
-- **`lint:strings`:** exit code 0 (194 claves válidas detectadas; **0 claves sin `es_ES`** en `src/js/intl/strings.js`).
-- **Vite build (`--base=/learnGitBranching/`):** correcto (`255 ms`); **`build/` en `5,7 MB`**; excluidos `biteRead.png`, `waitingFor.png`, `assets/font/`, `assets/webfonts/` y `generatedDocs/`; fuentes con hash (`fa-*`, `fontawesome-webfont-*`) presentes en `build/assets/` y sin referencias sin hash.
-- **`playwright-cli` (verificación previa en `fb2eb64f`, `1440x900` y `1024x768`, 0 errores de consola):** verificados autocompletado `#shadow`/`Tab`, ayuda en español, `?practica=` con tildes y `ñ`, rechazo de `?practica=../evil`, catálogo de `CommandSyntaxBar`, píldoras de flags con `.is-used` y espacio tras `--message`, chips `comandosSugeridos` y aviso ámbar para `disabledMap`.
+- **`build:incrustado`:** OK (`build/LICENSE.md` presente).
+- **E2E en navegador dentro de `<iframe>`:**
+  - Segunda ronda (`aa5dfe87`): las 23 prácticas reales de `git-curso` resueltas en Chromium y Firefox sin errores en consola y con `axe-core` limpio; ~4900 pasos en 360 partidas al azar contra Git real.
+  - Tercera ronda (`e0c50ffb`): comprobada en Chromium y Firefox sobre las 6 prácticas reales sin solapes de ramas ni círculos.
+  - Cuarta ronda (`55b54a23`): comprobada en Chromium (`1200×850`) sobre escenarios de 2 y 3 carriles con flechas rectas, punteros en etiquetas desplazadas y textos «sin cambios» / «nada todavía», 0 errores en consola.
