@@ -5,6 +5,7 @@ var Errors = require('../util/errors');
 var ParseWaterfall = require('../level/parseWaterfall').ParseWaterfall;
 var LevelStore = require('../stores/LevelStore');
 var intl = require('../intl');
+var embed = require('../util/embed');
 
 var CommandProcessError = Errors.CommandProcessError;
 var GitError = Errors.GitError;
@@ -235,9 +236,14 @@ class Command {
     var what = (option === undefined) ?
       'git ' + this.get('method') :
       this.get('method') + ' ' + option + ' ';
-    what = 'with ' + what;
+    if (!embed.isEmbedded()) {
+      what = 'with ' + what;
+    }
 
     if (args.length < lower) {
+      if (embed.isEmbedded()) {
+        this.set('embeddedCode', 'parametros');
+      }
       throw new GitError({
         msg: intl.str(
           'git-error-args-few',

@@ -1,5 +1,6 @@
 var escapeString = require('../util/escapeString');
 var intl = require('../intl');
+var embed = require('../util/embed');
 
 var Graph = require('../graph');
 var Errors = require('../util/errors');
@@ -303,6 +304,12 @@ var commandConfig = {
         // and then specify source and dest
         var branch = engine.getOneBeforeCommit('HEAD');
         var branchName = branch.get('id');
+        if (embed.isEmbedded() && branch.get('type') === 'branch' && !branch.getRemoteTrackingBranchID()) {
+          command.set('embeddedCode', 'sin-rastreo');
+          throw new GitError({
+            msg: 'There is no tracking information for the current branch.'
+          });
+        }
         assertBranchIsRemoteTracking(engine, branchName);
         source = branch.getRemoteTrackingBranchID().replace(ORIGIN_PREFIX, '');
       }
@@ -611,6 +618,12 @@ var commandConfig = {
       // '.', -A and -u all mean "stage everything"
       var stageAll = !!commandOptions['-A'] || !!commandOptions['-u'] ||
         generalArgs.indexOf('.') !== -1;
+      if (embed.isEmbedded() && !stageAll && !generalArgs.length) {
+        command.set('embeddedCode', 'parametros');
+        throw new CommandResult({
+          msg: 'Nothing specified, nothing added.'
+        });
+      }
       engine.addFiles(stageAll ? null : generalArgs);
     }
   },
@@ -1132,6 +1145,12 @@ var commandConfig = {
           var remoteBranch = sourceObj.getRemoteTrackingBranchID();
           destination = engine.resolveID(remoteBranch).getBaseID();
         } else {
+          if (!firstArg && engine.getDetachedHead() && embed.isEmbedded()) {
+            command.set('embeddedCode', 'operacion-a-medias');
+            throw new GitError({
+              msg: 'fatal: You are not currently on a branch.'
+            });
+          }
           if (!firstArg && !setUpstream && sourceObj.get('type') === 'branch' && engine.isStrictUpstream()) {
             throw new GitError({
               msg: 'fatal: The current branch ' + source + ' has no upstream branch.\n' +

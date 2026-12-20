@@ -17,15 +17,20 @@
 // counted command, so a command that counted but left the tree unchanged
 // (e.g. a cancelled/no-op interactive rebase) still pushed a real undo entry
 // pointing at a tree identical to the one already there.
-function recordCommand({ gitCommandsIssued, undoStack, treeBefore, treeAfter, rawStr, counts }) {
-  if (!counts) {
+function recordCommand({ gitCommandsIssued, undoStack, undoCounts, treeBefore, treeAfter, rawStr, counts, alwaysOnChange }) {
+  if (!counts && !alwaysOnChange) {
     return;
   }
   if (treeBefore === treeAfter) {
     return;
   }
-  gitCommandsIssued.push(rawStr);
   undoStack.push(treeBefore);
+  if (Array.isArray(undoCounts)) {
+    undoCounts.push(Boolean(counts));
+  }
+  if (counts) {
+    gitCommandsIssued.push(rawStr);
+  }
 }
 
 // Sandbox.undo() (the base class) already pops undoStack itself and
@@ -35,8 +40,14 @@ function recordCommand({ gitCommandsIssued, undoStack, treeBefore, treeAfter, ra
 // calling undo with an empty undoStack (nothing left to restore) still
 // silently discarded an entry from gitCommandsIssued -- desyncing the two
 // arrays' lengths from then on.
-function shouldPopIssuedCommand(undoStack) {
-  return undoStack.length > 0;
+function shouldPopIssuedCommand(undoStack, undoCounts) {
+  if (undoStack.length === 0) {
+    return false;
+  }
+  if (Array.isArray(undoCounts) && undoCounts.length > 0) {
+    return Boolean(undoCounts[undoCounts.length - 1]);
+  }
+  return true;
 }
 
 exports.recordCommand = recordCommand;
