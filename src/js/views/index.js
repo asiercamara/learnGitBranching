@@ -341,7 +341,7 @@ class ModalTerminal extends ContainedBase {
 
     this.render();
     this.$('div.inside').on('click', this.onClick.bind(this));
-    this.$('div.controls div.close').on('click', this.onCloseButtonClick.bind(this));
+    this.$('div.controls .close').on('click', this.onCloseButtonClick.bind(this));
   }
 
   updateTitle(title) {
@@ -672,7 +672,7 @@ class CanvasTerminalHolder extends BaseView {
 
     $(window).on('resize', debounce(this.recalcLayout.bind(this), 300));
     // Only close via the window's close control; clicks inside should not auto-hide
-    this.$('div.controls div.close').on('click', this.onClick.bind(this));
+    this.$('div.controls .close').on('click', this.onClick.bind(this));
 
     if (options.additionalClass) {
       this.$el.addClass(options.additionalClass);

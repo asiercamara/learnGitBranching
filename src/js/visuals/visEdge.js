@@ -166,7 +166,7 @@ class VisEdge extends VisBase {
   }
 
   animateToAttr(attr, speed, easing) {
-    if (speed === 0) {
+    if (speed === 0 || require('../util/embed').prefersReducedMotion()) {
       this.get('path').attr(attr.path);
       return;
     }

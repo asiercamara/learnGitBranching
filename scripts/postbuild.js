@@ -20,3 +20,9 @@ if (existsSync(assetsSrc)) {
   });
   console.log('Copied assets/ into build/');
 }
+
+const licenseSrc = join(__dirname, '..', 'LICENSE.md');
+if (existsSync(licenseSrc)) {
+  cpSync(licenseSrc, join(buildDir, 'LICENSE.md'));
+  console.log('Copied LICENSE.md into build/');
+}

@@ -1,6 +1,7 @@
 var createDeferred = require('../../util/promise').createDeferred;
 var GlobalStateActions = require('../../actions/GlobalStateActions');
 var GRAPHICS = require('../../util/constants').GRAPHICS;
+var embed = require('../../util/embed');
 
 var animationDefaults = {
   duration: GRAPHICS.defaultAnimationTime,
@@ -140,11 +141,15 @@ class AnimationQueue {
     }
 
     var next = animations[index];
-    var duration = next.get('duration');
+    var duration = embed.getAnimationTime(next.get('duration'));
 
     next.run();
 
     this.set('index', index + 1);
+    if (duration === 0) {
+      this.next();
+      return;
+    }
     setTimeout(function() {
       this.next();
     }.bind(this), duration);
@@ -201,9 +206,14 @@ class PromiseAnimation {
     // a single animation is just something with a timeout, but now
     // we want to resolve a deferred when the animation finishes
     this.get('closure')();
+    var duration = embed.getAnimationTime(this.get('duration'));
+    if (duration === 0) {
+      this.get('deferred').resolve();
+      return;
+    }
     setTimeout(function() {
       this.get('deferred').resolve();
-    }.bind(this), this.get('duration'));
+    }.bind(this), duration);
   }
 
   then(func) {
