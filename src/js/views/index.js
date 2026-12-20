@@ -198,7 +198,11 @@ class LeftRightView extends PositiveNegativeBase {
 
     this.JSON = {
       showLeft: (options.showLeft === undefined) ? true : options.showLeft,
-      lastNav: (options.lastNav === undefined) ? false : options.lastNav
+      lastNav: (options.lastNav === undefined) ? false : options.lastNav,
+      backText: intl.str('dialog-nav-back'),
+      closeText: intl.str('dialog-nav-close'),
+      nextText: intl.str('dialog-nav-next'),
+      okText: intl.str('dialog-nav-ok')
     };
 
     this.render();
@@ -413,7 +417,10 @@ class ConfirmCancelTerminal {
     this.buttonDefer = buttonDefer;
     this.confirmCancel = new ConfirmCancelView({
       deferred: buttonDefer,
-      destination: this.modalAlert.getDestination()
+      destination: this.modalAlert.getDestination(),
+      confirm: options.confirm,
+      cancel: options.cancel,
+      disableCancelButton: !!options.disableCancelButton
     });
 
     buttonDefer.promise
@@ -493,7 +500,7 @@ class NextLevelConfirm extends ConfirmCancelTerminal {
     var extraHTML = '';
     if (options.nextLevel) {
       markdown = markdown + intl.str('finish-dialog-next', {nextLevel: nextLevelName});
-    } else {
+    } else if (!options.isCustomLevel) {
       extraHTML = '<p class="catchadream">' + intl.str('finish-dialog-finished') +
         ' (ﾉ^_^)ﾉ (ﾉ^_^)ﾉ (ﾉ^_^)ﾉ' +
         '</p>';
@@ -512,16 +519,19 @@ class NextLevelConfirm extends ConfirmCancelTerminal {
         '</div>';
     }
 
-    extraHTML += sharing.buildShareSectionHTML(
-      sharing.buildShareText(currentLevelName)
-    );
+    if (!options.isCustomLevel) {
+      extraHTML += sharing.buildShareSectionHTML(
+        sharing.buildShareText(currentLevelName)
+      );
+    }
 
     options = Object.assign(
       {},
       options,
       {
         markdown: markdown,
-        _dangerouslyInsertHTML: extraHTML
+        _dangerouslyInsertHTML: extraHTML,
+        disableCancelButton: options.isCustomLevel ? true : options.disableCancelButton
       }
     );
 

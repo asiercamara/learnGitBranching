@@ -43,7 +43,10 @@ class GitDemonstrationView extends ContainedBase {
           'Go ahead and try the level!'
         ]
       },
-      options
+      options,
+      {
+        resetButtonText: intl.str('git-demo-reset-button')
+      }
     );
 
     var convert = function(markdowns) {

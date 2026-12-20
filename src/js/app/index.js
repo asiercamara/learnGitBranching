@@ -268,28 +268,59 @@ var initDemo = function(sandbox) {
     commands = [
       'level ' + unescape(params.level),
     ];
-  } else if (params.gist_level_id) {
-    $.ajax({
-      url: 'https://api.github.com/gists/' + params.gist_level_id,
-      type: 'GET',
-      dataType: 'jsonp',
-      success: function(response) {
-        var data = response.data || {};
-        var files = data.files || {};
-        if (!Object.keys(files).length) {
-          console.warn('no files found');
-          return;
+  } else if (params.practica) {
+    var practicaId = String(params.practica);
+    var showPracticaError = function(id) {
+      var MultiView = require('../views/multiView').MultiView;
+      new MultiView({
+        childViews: [{
+          type: 'ModalAlert',
+          options: {
+            markdowns: [intl.str('practica-load-failed', { id: id })]
+          }
+        }]
+      });
+    };
+    var whenEngineReady = new Promise(function(resolve) {
+      sandbox.mainVis.customEvents.on('gitEngineReady', resolve);
+    });
+    if (!/^[a-z0-9_-]+$/i.test(practicaId)) {
+      console.warn('practica inválida:', practicaId);
+      whenEngineReady.then(function() {
+        showPracticaError(practicaId);
+      });
+    } else {
+      var whenPracticaLoaded = fetch(
+        '/practicas/' + practicaId + '.json',
+        { credentials: 'same-origin' }
+      ).then(function(response) {
+        if (!response.ok) {
+          throw new Error('HTTP ' + response.status);
         }
-        var file = files[Object.keys(files)[0]];
-        if (!file.content) {
-          console.warn('file empty');
+        return response.text();
+      }).then(function(text) {
+        var parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== 'object' || !parsed.goalTreeString || !parsed.solutionCommand) {
+          throw new Error('Invalid practice JSON');
         }
+        if (!parsed.id) {
+          parsed.id = practicaId;
+        }
+        parsed._practicaId = practicaId;
+        return JSON.stringify(parsed);
+      });
+      Promise.all([whenEngineReady, whenPracticaLoaded]).then(function(results) {
         eventBaton.trigger(
           'commandSubmitted',
-          'importLevelNow ' + escape(file.content) + '; clear; show goal;'
+          'importLevelNow ' + escape(results[1]) + '; clear; show goal;'
         );
-      }
-    });
+      }).catch(function(err) {
+        console.warn('No se pudo cargar la práctica:', practicaId, err);
+        whenEngineReady.then(function() {
+          showPracticaError(practicaId);
+        });
+      });
+    }
   } else if (!params.hasOwnProperty('NODEMO')) {
     commands = [
       "help;",
@@ -379,6 +410,7 @@ function CommandUI() {
   var Collections = require('../models/collections');
   var CommandViews = require('../views/commandViews');
   var CommandHistoryView = require('../react_views/CommandHistoryView.jsx');
+  var CommandSyntaxBar = require('../react_views/CommandSyntaxBar.jsx');
   var MainHelperBarView = require('../react_views/MainHelperBarView.jsx');
 
   this.commandCollection = new Collections.CommandCollection();
@@ -393,6 +425,10 @@ function CommandUI() {
   ReactDOM.render(
     React.createElement(MainHelperBarView),
     document.getElementById('helperBarMount')
+  );
+  ReactDOM.render(
+    React.createElement(CommandSyntaxBar),
+    document.getElementById('commandSyntaxBarMount')
   );
   ReactDOM.render(
     React.createElement(

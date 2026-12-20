@@ -1,14 +1,50 @@
 // CommandPromptView - converted from Backbone.View to ES6 class
 
 const {getAllCommands} = require('../sandbox/commands');
+const {getCompletionData} = require('../commands/autocomplete');
 
 var Main = require('../app');
+var Commands = require('../commands');
 var CommandLineStore = require('../stores/CommandLineStore');
 var CommandLineActions = require('../actions/CommandLineActions');
 
 var log = require('../log');
 var keyboard = require('../util/keyboard');
 var util = require('../util');
+
+var cachedOptionMap = null;
+function getOptionMap() {
+  if (!cachedOptionMap && Commands && Commands.commands && Commands.commands.getOptionMap) {
+    cachedOptionMap = Commands.commands.getOptionMap();
+  }
+  return cachedOptionMap || {};
+}
+
+function getScenarioCompletionState() {
+  var sandbox = Main.getSandbox ? Main.getSandbox() : null;
+  var active = (sandbox && sandbox.currentLevel) ? sandbox.currentLevel : sandbox;
+  var disabledMap = (active && active.level && active.level.disabledMap) || null;
+  var gitEngine = (active && active.mainVis && active.mainVis.gitEngine) ? active.mainVis.gitEngine : null;
+  if (!gitEngine) {
+    return { disabledMap, context: {} };
+  }
+
+  var branches = gitEngine.getBranches ? gitEngine.getBranches().map(b => b.id) : [];
+  var tags = gitEngine.getTags ? gitEngine.getTags().map(t => t.id) : [];
+  var commits = [];
+  if (gitEngine.commitCollection && gitEngine.commitCollection.each) {
+    gitEngine.commitCollection.each(function(commit) {
+      commits.push(commit.get('id'));
+    });
+  }
+  var unstaged = gitEngine.getUnstagedChanges ? gitEngine.getUnstagedChanges() : [];
+  var staged = gitEngine.getStagedChanges ? gitEngine.getStagedChanges() : [];
+
+  return {
+    disabledMap,
+    context: { branches, tags, commits, unstaged, staged },
+  };
+}
 
 const allCommands = Object.keys(getAllCommands());
 // Lets push a few commands up in the suggestion order,
@@ -251,15 +287,27 @@ class CommandPromptView {
 
   // -- Shadow hint --
 
+  _getCompletion(lastCommand) {
+    const { disabledMap, context } = getScenarioCompletionState();
+    return getCompletionData(lastCommand, {
+      allCommandsSorted,
+      optionMap: getOptionMap(),
+      disabledMap,
+      context,
+    });
+  }
+
   _updateShadowHint(currentValue, lastCommand) {
     this.shadowEl.innerHTML = '';
+    Main.getEvents().trigger('commandPrompt_change', {
+      value: currentValue || '',
+      lastCommand: lastCommand || '',
+    });
     if (!lastCommand.length) return;
 
-    for (const c of allCommandsSorted) {
-      if (c.startsWith(lastCommand)) {
-        renderShadowHint(this.shadowEl, currentValue, c.substring(lastCommand.length));
-        break;
-      }
+    const data = this._getCompletion(lastCommand);
+    if (data.shadowRemainder) {
+      renderShadowHint(this.shadowEl, currentValue, data.shadowRemainder);
     }
   }
 
@@ -271,6 +319,7 @@ class CommandPromptView {
         prefixBeforeLast !== this._tabLastFullPrefix) {
       this._tabMatches = null;
       this._tabIndex = -1;
+      this._tabReplacePrefix = '';
     }
 
     // Empty input: nothing to complete
@@ -282,11 +331,14 @@ class CommandPromptView {
 
     // Lazily collect matches
     if (this._tabMatches === null) {
-      this._tabMatches = allCommandsSorted.filter(c => c.startsWith(lastCommand));
+      const data = this._getCompletion(lastCommand);
+      this._tabMatches = data.matches;
+      this._tabReplacePrefix = data.replacePrefix || '';
       this._tabIndex = -1;
     }
 
     const matches = this._tabMatches;
+    const replacePrefix = this._tabReplacePrefix || '';
 
     // No matches: nothing to do
     if (matches.length === 0) {
@@ -296,10 +348,11 @@ class CommandPromptView {
 
     // Single match: complete fully
     if (matches.length === 1) {
-      el.value = prefixBeforeLast + matches[0];
+      const completed = replacePrefix + matches[0];
+      el.value = prefixBeforeLast + completed;
       this.shadowEl.innerHTML = '';
       this._tabIndex = 0;
-      this._tabLastPrefix = matches[0];
+      this._tabLastPrefix = completed;
       this._tabLastFullPrefix = prefixBeforeLast;
       return;
     }
@@ -308,14 +361,16 @@ class CommandPromptView {
     if (this._tabIndex === -1) {
       // First Tab: try expanding to LCP
       const lcp = longestCommonPrefix(matches);
+      const currentPart = lastCommand.slice(replacePrefix.length);
 
-      if (lcp.length > lastCommand.length) {
+      if (lcp.length > currentPart.length) {
         // LCP is longer than input — expand and stay in "first Tab" state
-        el.value = prefixBeforeLast + lcp;
-        this._tabLastPrefix = lcp;
+        const expanded = replacePrefix + lcp;
+        el.value = prefixBeforeLast + expanded;
+        this._tabLastPrefix = expanded;
         const remain = matches[0].substring(lcp.length) || '';
         renderShadowHint(this.shadowEl, el.value, remain);
-        this._tabMatches = allCommandsSorted.filter(c => c.startsWith(lcp));
+        this._tabMatches = matches.filter(c => c.startsWith(lcp));
         this._tabIndex = -1;
         this._tabLastFullPrefix = prefixBeforeLast;
         return;
@@ -328,9 +383,10 @@ class CommandPromptView {
       this._tabIndex = (this._tabIndex + 1) % matches.length;
     }
 
-    el.value = prefixBeforeLast + matches[this._tabIndex];
+    const completed = replacePrefix + matches[this._tabIndex];
+    el.value = prefixBeforeLast + completed;
     this.shadowEl.innerHTML = '';
-    this._tabLastPrefix = matches[this._tabIndex];
+    this._tabLastPrefix = completed;
     this._tabLastFullPrefix = prefixBeforeLast;
   }
 
@@ -484,6 +540,10 @@ class CommandPromptView {
   }
 
   addToCommandHistory(value) {
+    if (/^import(Level|Tree)Now\b/.test(value)) {
+      return;
+    }
+
     // we should add the command to our local storage history
     // if it's not a blank line and this is a new command...
     // or if we edited the command in place in history

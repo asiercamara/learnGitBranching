@@ -82,9 +82,16 @@ class InteractiveRebaseView extends ContainedBase {
   }
 
   render() {
+    var num = Object.keys(this.rebaseMap).length;
+    var solutionOrder = this.options.initialCommitOrdering;
     var json = {
-      num: Object.keys(this.rebaseMap).length,
-      solutionOrder: this.options.initialCommitOrdering
+      num: num,
+      solutionOrder: solutionOrder,
+      headingText: intl.str('irebase-reordering-heading', { num: num }),
+      solutionText: (solutionOrder && solutionOrder.length)
+        ? intl.str('irebase-solution-order', { order: solutionOrder.join(', ') })
+        : '',
+      helperText: intl.str('irebase-helper-text')
     };
 
     var destination = this.container.getInsideElement();
@@ -236,7 +243,10 @@ class RebaseEntryView {
   }
 
   render() {
-    this.$el.append(this.template(this.model.toJSON()));
+    this.$el.append(this.template(Object.assign({}, this.model.toJSON(), {
+      dropText: intl.str('irebase-drop-button'),
+      pickText: intl.str('irebase-pick-button')
+    })));
     this.listEntry = this.$el.children(':last');
 
     this.listEntry.delegate('#toggleButton', 'click', function() {

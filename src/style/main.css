@@ -726,6 +726,244 @@ p.commandLine span.prompt {
   position: relative;
 }
 
+/* Make the command bar visually merge with the syntax bar above it */
+#commandSyntaxBarMount .commandSyntaxBar {
+  flex-shrink: 0;
+}
+#commandSyntaxBarMount {
+  position: relative;
+  z-index: 2;
+}
+
+.commandSyntaxBar {
+  background: #2b2f35;
+  border-top: 1px solid #444b55;
+  border-bottom: 1px solid #1f2226;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #e6e6e6;
+  text-align: left;
+  direction: ltr;
+}
+
+.commandSyntaxBar.is-idle {
+  padding: 4px 10px;
+  background: #33373d;
+}
+
+.commandSyntaxBar.is-active {
+  background: #262b31;
+  border-top-color: #6f9e38;
+}
+
+.commandSyntaxBar.is-active.is-disabled {
+  border-top-color: #c98a2e;
+}
+
+.commandSyntaxBar.is-suggested {
+  background: #262b31;
+  border-top-color: #4b7999;
+}
+
+.csb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.csb-title-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.csb-cmd {
+  color: greenyellow;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  font-weight: bold;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.csb-syntax {
+  color: #b7c2cc;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  font-size: 11px;
+  word-break: break-word;
+}
+
+.csb-desc {
+  color: #cfd6dd;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.csb-disabled {
+  color: #f5b942;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.csb-label {
+  color: #9ba5b0;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.csb-meta {
+  color: #9ba5b0;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.csb-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.csb-kbd {
+  display: inline-block;
+  padding: 0 5px;
+  font-size: 10px;
+  color: #cfd6dd;
+  background: #3a4048;
+  border: 1px solid #525a65;
+  border-radius: 3px;
+  line-height: 16px;
+}
+
+.csb-icon-btn,
+.csb-toggle-btn {
+  appearance: none;
+  background: #3a4048;
+  color: #e6e6e6;
+  border: 1px solid #525a65;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 1px 7px;
+  cursor: pointer;
+}
+
+.csb-icon-btn {
+  padding: 0 6px;
+  font-weight: bold;
+  color: #87ceeb;
+}
+
+.csb-icon-btn:hover,
+.csb-toggle-btn:hover {
+  background: #4a525d;
+  border-color: #7c8794;
+}
+
+.csb-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.csb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.csb-row .csb-chips {
+  margin-top: 0;
+}
+
+.csb-catalog {
+  max-height: 112px;
+  overflow-y: auto;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid #444b55;
+}
+
+.csb-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #383e46;
+  color: #e9edf1;
+  border: 1px solid #515964;
+  border-radius: 3px;
+  padding: 2px 7px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.csb-chip:hover {
+  background: #464f5a;
+  border-color: greenyellow;
+  color: #fff;
+}
+
+.csb-chip:focus-visible,
+.csb-icon-btn:focus-visible,
+.csb-toggle-btn:focus-visible {
+  outline: 2px solid greenyellow;
+  outline-offset: 1px;
+}
+
+.csb-flag {
+  color: #87ceeb;
+}
+
+.csb-flag.is-used {
+  background: #2e3f27;
+  border-color: #6f9e38;
+  color: greenyellow;
+}
+
+.csb-suggested-chip {
+  background: #2c3a46;
+  border-color: #4b7999;
+}
+
+.csb-suggested-chip:hover {
+  background: #364959;
+  border-color: #87ceeb;
+}
+
+.csb-chip-label {
+  color: #e6e6e6;
+}
+
+.csb-chip-cmd {
+  color: greenyellow;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  font-size: 11px;
+}
+
 /* The textarea that collects input stays inside the command line bar,
    invisible. Browsers scroll a focused textarea into view as you type, so
    keeping it off screen made the page around an embed jump. */
@@ -1613,11 +1851,9 @@ div.gitDemonstrationView {
    * the text the user actually typed */
   left: 20px;
   right: 0px;
-  /* p.command gets this from the generic `p` rule -- the hint has to break
-   * lines the same way or a long command line puts the hint on the wrong
-   * line entirely */
-  word-wrap: break-word;
-  overflow-wrap: break-word;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   opacity: 0.4;
   pointer-events: none;
 }
