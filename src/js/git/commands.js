@@ -195,11 +195,25 @@ var commandConfig = {
       command.validateArgBounds(generalArgs, 1, Number.MAX_VALUE);
 
       var set = Graph.getUpstreamSet(engine, 'HEAD');
+      var revertedIds = {};
+      Object.keys(set).forEach(function(id) {
+        var c = engine.refs[id];
+        if (!c || typeof c.get !== 'function') {
+          return;
+        }
+        if (c.get('revertedCommit')) {
+          revertedIds[c.get('revertedCommit')] = true;
+        }
+        var rm = c.get('revertedMerge');
+        if (rm && rm.commit) {
+          revertedIds[rm.commit] = true;
+        }
+      });
       // first resolve all the refs (as an error check)
       var toCherrypick = generalArgs.map(function (arg) {
         var commit = engine.getCommitFromRef(arg);
-        // and check that its not upstream
-        if (set[commit.get('id')]) {
+        // allow cherry-picking again if the commit was previously reverted
+        if (set[commit.get('id')] && !revertedIds[commit.get('id')]) {
           throw new GitError({
             msg: intl.str(
               'git-error-already-exists',
