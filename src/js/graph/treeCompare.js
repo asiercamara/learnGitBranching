@@ -1,9 +1,98 @@
 var _ = require('underscore');
+var fileState = require('../git/fileState');
 
 // static class...
 var TreeCompare = {};
 
+TreeCompare.isCommitAncestor = function(tree, branchCommitId, requiredCommitId) {
+  if (!tree || !tree.commits || !branchCommitId || !tree.commits[branchCommitId]) {
+    return false;
+  }
+  var queue = [branchCommitId];
+  var seen = {};
+  while (queue.length) {
+    var id = queue.shift();
+    if (id === requiredCommitId) {
+      return true;
+    }
+    if (seen[id] || !tree.commits[id]) {
+      continue;
+    }
+    seen[id] = true;
+    var parents = tree.commits[id].parents || [];
+    for (var i = 0; i < parents.length; i++) {
+      queue.push(parents[i]);
+    }
+  }
+  return false;
+};
+
+TreeCompare.compareDeclarative = function(levelBlob, treeToCompare) {
+  var spec = levelBlob.comparar;
+  var tree = this.convertTreeSafe(treeToCompare);
+  var baseFiles = tree.archivos || levelBlob.archivos || {};
+
+  if (spec.head && (!tree.HEAD || tree.HEAD.target !== spec.head)) {
+    return false;
+  }
+  if (spec.mesaLimpia && tree.workingChanges && Object.keys(tree.workingChanges).length > 0) {
+    return false;
+  }
+  if (spec.stashVacio && Array.isArray(tree.stashStack) && tree.stashStack.length > 0) {
+    return false;
+  }
+  var checkBranches = function(branchSpecs, targetTree) {
+    if (!branchSpecs) {
+      return true;
+    }
+    var names = Object.keys(branchSpecs);
+    for (var i = 0; i < names.length; i++) {
+      var name = names[i];
+      var bSpec = branchSpecs[name] || {};
+      var branch = targetTree && targetTree.branches && targetTree.branches[name];
+      if (!branch) {
+        return false;
+      }
+      var tipId = branch.target;
+      if (Array.isArray(bSpec.contiene)) {
+        for (var j = 0; j < bSpec.contiene.length; j++) {
+          if (!TreeCompare.isCommitAncestor(targetTree, tipId, bSpec.contiene[j])) {
+            return false;
+          }
+        }
+      }
+      if (bSpec.archivos && typeof bSpec.archivos === 'object') {
+        var filesAtTip = fileState.getFilesAtCommitFromTree(targetTree, tipId, baseFiles);
+        var fNames = Object.keys(bSpec.archivos);
+        for (var k = 0; k < fNames.length; k++) {
+          var fname = fNames[k];
+          var expected = bSpec.archivos[fname];
+          var actual = filesAtTip[fname];
+          if (Array.isArray(expected)) {
+            if (expected.indexOf(actual) === -1) {
+              return false;
+            }
+          } else if (actual !== expected) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  };
+  if (!checkBranches(spec.ramas, tree)) {
+    return false;
+  }
+  if (spec.equipo && !checkBranches(spec.equipo, tree.originTree)) {
+    return false;
+  }
+  return true;
+};
+
 TreeCompare.dispatchFromLevel = function(levelBlob, treeToCompare) {
+  if (levelBlob && levelBlob.comparar) {
+    return TreeCompare.compareDeclarative(levelBlob, treeToCompare);
+  }
   var goalTreeString = levelBlob.goalTreeString;
   if (typeof treeToCompare !== 'string') {
     console.warn('NEED to pass in string!! gah');

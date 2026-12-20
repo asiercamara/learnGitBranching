@@ -20,8 +20,10 @@ var ZONE_GAP = 8;
 var EMPTY_ROW_HEIGHT = 20;
 
 var ZONE_TITLES = {
+  conflict: '! Conflictos',
   working: 'Working Directory',
-  staging: 'Staging Area'
+  staging: 'Staging Area',
+  stash: 'Stash'
 };
 
 function sortedPaths(paths) {
@@ -40,7 +42,19 @@ function getPanelModel(gitEngine) {
     return { engaged: false, zones: [] };
   }
 
-  var zones = [
+  var zones = [];
+  var conflicted = gitEngine.getConflictedChanges ? gitEngine.getConflictedChanges() : [];
+  if (conflicted.length) {
+    zones.push({
+      key: 'conflict',
+      title: ZONE_TITLES.conflict,
+      chips: conflicted.slice().sort().map(function(path) {
+        return { path: '! ' + path, status: 'conflicto', file: path };
+      })
+    });
+  }
+
+  zones.push(
     {
       key: 'working',
       title: ZONE_TITLES.working,
@@ -51,7 +65,20 @@ function getPanelModel(gitEngine) {
       title: ZONE_TITLES.staging,
       chips: makeChips(gitEngine.getStagedChanges(), 'staged')
     }
-  ];
+  );
+
+  if (Array.isArray(gitEngine.stashStack) && gitEngine.stashStack.length) {
+    zones.push({
+      key: 'stash',
+      title: ZONE_TITLES.stash,
+      chips: gitEngine.stashStack.map(function(entry, idx) {
+        return {
+          path: 'stash@{' + idx + '}: ' + entry.message,
+          status: 'stash'
+        };
+      })
+    });
+  }
 
   return { engaged: true, zones: zones };
 }
@@ -133,6 +160,7 @@ function getPanelLayout(model, paperWidth, paperHeight) {
       chips.push({
         key: chipKey(zone, chip),
         path: chip.path,
+        file: chip.file || chip.path,
         status: chip.status,
         zone: zone.key,
         x: panel.x + PANEL_PAD,
@@ -150,8 +178,10 @@ function getPanelLayout(model, paperWidth, paperHeight) {
 
 // Chip colors match the staged and modified groups in `git status`.
 var STATUS_FILL = {
+  conflicto: '#FF4136',
   modified: '#FF851B',
-  staged: '#2ECC40'
+  staged: '#2ECC40',
+  stash: '#B10DC9'
 };
 
 var FONT_FAMILY = 'Menlo, Monaco, Consolas, \'Droid Sans Mono\', monospace';
@@ -221,10 +251,12 @@ class VisStagingArea extends VisBase {
     var rect = this.paper.rect(
       chip.x, chip.y - chip.height / 2, chip.width, chip.height, 8
     ).attr({
-      fill: STATUS_FILL[chip.status],
-      stroke: '#FFF',
+      fill: STATUS_FILL[chip.status] || '#FF851B',
+      stroke: chip.status === 'conflicto' ? '#000' : '#FFF',
+      'stroke-dasharray': chip.status === 'conflicto' ? '- ' : '',
       'stroke-width': 2,
-      opacity: 0
+      opacity: 0,
+      cursor: chip.status === 'stash' ? 'default' : 'pointer'
     });
     var text = this.paper.text(
       chip.x + chip.width / 2, chip.y, truncatePath(chip.path)
@@ -232,8 +264,21 @@ class VisStagingArea extends VisBase {
       'font-size': CHIP_FONT_SIZE,
       'font-weight': 'bold',
       'font-family': FONT_FAMILY,
-      opacity: 0
+      opacity: 0,
+      cursor: chip.status === 'stash' ? 'default' : 'pointer'
     });
+    if (chip.status !== 'stash') {
+      var self = this;
+      var openEditor = function() {
+        var engine = self.getGitEngine();
+        if (engine && engine.isFileContentMode && engine.isFileContentMode()) {
+          var Main = require('../app');
+          Main.getEventBaton().trigger('commandSubmitted', 'editar ' + chip.file);
+        }
+      };
+      rect.click(openEditor);
+      text.click(openEditor);
+    }
     return { rect: rect, text: text };
   }
 

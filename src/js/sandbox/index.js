@@ -430,6 +430,30 @@ class Sandbox {
     command.finishWith(deferred);
   }
 
+  editFileCommand(command, deferred) {
+    var regexResults = command.get('regexResults') || [];
+    var filename = regexResults[1];
+    var engine = this.mainVis && this.mainVis.gitEngine;
+    if (!engine || !engine.isFileContentMode()) {
+      command.set('error', new Errors.CommandResult({
+        msg: intl.str('git-error-staging')
+      }));
+      command.finishWith(deferred);
+      return;
+    }
+    var currentVal = engine.getWorkingFileValue(filename);
+    var fileEditorModal = require('../views/fileEditorModal');
+    fileEditorModal.openFileEditor(filename, currentVal).then(function(newVal) {
+      if (newVal !== null && newVal !== undefined) {
+        engine.editFile(filename, newVal);
+        if (this.mainVis.gitVisuals && this.mainVis.gitVisuals.visStagingArea) {
+          this.mainVis.gitVisuals.visStagingArea.refresh();
+        }
+      }
+      command.finishWith(deferred);
+    }.bind(this));
+  }
+
   processSandboxCommand(command, deferred) {
     // I'm tempted to do cancel case conversion, but there are
     // some exceptions to the rule
@@ -456,6 +480,7 @@ class Sandbox {
       'certificate': this.showCertificate,
       'save': this.saveProgress,
       'load': this.loadProgress,
+      'editar': this.editFileCommand,
     };
 
     var method = commandMap[command.get('method')];

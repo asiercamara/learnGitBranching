@@ -176,8 +176,20 @@ var commandConfig = {
     displayName: 'cherry-pick',
     regex: /^git +cherry-pick($|\s)/,
     descriptionKey: 'command-description-cherrypick',
+    options: [
+      '--continue',
+      '--abort'
+    ],
     execute: function(engine, command) {
       var commandOptions = command.getOptionsMap();
+      if (commandOptions['--abort']) {
+        engine.abortPendingOperation('cherry-pick');
+        return;
+      }
+      if (commandOptions['--continue']) {
+        engine.continuePendingOperation('cherry-pick');
+        return;
+      }
       var generalArgs = command.getGeneralArgs();
 
       command.validateArgBounds(generalArgs, 1, Number.MAX_VALUE);
@@ -608,11 +620,17 @@ var commandConfig = {
     descriptionKey: 'command-description-reset',
     options: [
       '--hard',
-      '--soft'
+      '--soft',
+      '--merge'
     ],
     execute: function(engine, command) {
       var commandOptions = command.getOptionsMap();
       var generalArgs = command.getGeneralArgs();
+
+      if (commandOptions['--merge']) {
+        engine.resetMerge();
+        return;
+      }
 
       if (commandOptions['--soft']) {
         throw new GitError({
@@ -640,7 +658,20 @@ var commandConfig = {
   revert: {
     regex: /^git +revert($|\s)/,
     descriptionKey: 'command-description-revert',
+    options: [
+      '--continue',
+      '--abort'
+    ],
     execute: function(engine, command) {
+      var commandOptions = command.getOptionsMap();
+      if (commandOptions['--abort']) {
+        engine.abortPendingOperation('revert');
+        return;
+      }
+      if (commandOptions['--continue']) {
+        engine.continuePendingOperation('revert');
+        return;
+      }
       var generalArgs = command.getGeneralArgs();
 
       command.validateArgBounds(generalArgs, 1, Number.MAX_VALUE);
@@ -653,10 +684,20 @@ var commandConfig = {
     descriptionKey: 'command-description-merge',
     options: [
       '--no-ff',
-      '--squash'
+      '--squash',
+      '--abort',
+      '--continue'
     ],
     execute: function(engine, command) {
       var commandOptions = command.getOptionsMap();
+      if (commandOptions['--abort']) {
+        engine.abortPendingOperation('merge');
+        return;
+      }
+      if (commandOptions['--continue']) {
+        engine.continuePendingOperation('merge');
+        return;
+      }
 
       var generalArgs = command.getGeneralArgs();
       command.validateArgBounds(generalArgs, 1, 1);
@@ -770,12 +811,22 @@ var commandConfig = {
       // with no value: behave as if the user confirmed the rebase dialog
       { names: ['--interactive-test'], args: '?' },
       '--aboveAll',
+      '--continue',
+      '--abort',
       { names: ['-p', '--preserve-merges'] },
       { names: ['--onto'], args: 1 }
     ],
     regex: /^git +rebase($|\s)/,
     execute: function(engine, command) {
       var commandOptions = command.getOptionsMap();
+      if (commandOptions['--abort']) {
+        engine.abortPendingOperation('rebase');
+        return;
+      }
+      if (commandOptions['--continue']) {
+        engine.continuePendingOperation('rebase');
+        return;
+      }
       var generalArgs = command.getGeneralArgs();
 
       if (commandOptions['-i']) {
@@ -816,6 +867,59 @@ var commandConfig = {
       engine.rebase(generalArgs[0], generalArgs[1], {
         preserveMerges: !!commandOptions['-p']
       });
+    }
+  },
+
+  diff: {
+    dontCountForGolf: true,
+    regex: /^git +diff($|\s)/,
+    descriptionKey: 'command-description-status',
+    options: [
+      '--staged',
+      '--cached'
+    ],
+    execute: function(engine, command) {
+      var commandOptions = command.getOptionsMap();
+      engine.diff({
+        staged: !!commandOptions['--staged'] || !!commandOptions['--cached']
+      });
+    }
+  },
+
+  stash: {
+    regex: /^git +stash($|\s)/,
+    descriptionKey: 'command-description-status',
+    options: [
+      { names: ['-m', '--message'], args: 1 },
+      { names: ['-u', '--include-untracked'] }
+    ],
+    execute: function(engine, command) {
+      var commandOptions = command.getOptionsMap();
+      var generalArgs = command.getGeneralArgs();
+      var sub = generalArgs[0] || 'push';
+      var msg = commandOptions['-m'] ? commandOptions['-m'][0] : null;
+      var includeUntracked = !!commandOptions['-u'];
+      switch (sub) {
+        case 'push':
+          engine.stashPush({ message: msg, includeUntracked: includeUntracked });
+          return;
+        case 'list':
+          engine.stashList();
+          return;
+        case 'pop':
+          engine.stashApply({ pop: true });
+          return;
+        case 'apply':
+          engine.stashApply({ pop: false });
+          return;
+        case 'drop':
+          engine.stashDrop();
+          return;
+        default:
+          throw new GitError({
+            msg: 'error: unknown subcommand: ' + sub
+          });
+      }
     }
   },
 
