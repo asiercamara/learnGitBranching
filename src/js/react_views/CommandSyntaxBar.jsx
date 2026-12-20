@@ -313,7 +313,8 @@ class CommandSyntaxBar extends React.Component {
 
     // State 3 / 4: minimal idle strip with expandable command catalog.
     var availableCommands = QUICK_COMMANDS.filter(function(cmd) {
-      return !autocomplete.isCommandDisabled('git ' + cmd, disabledMap);
+      return !autocomplete.isCommandDisabled('git ' + cmd, disabledMap) &&
+        !autocomplete.isCommandHiddenByLevel('git ' + cmd, level);
     });
 
     return (
