@@ -449,11 +449,24 @@ class VisNode extends VisBase {
 
   makeCircle(paper) {
     var pos = this.getScreenCoords();
-    return paper.circle(
+    var circle = paper.circle(
       pos.x,
       pos.y,
       this.getRadius()
     ).attr(this.getAttributes().circle);
+
+    var commit = this.get('commit');
+    var msg = commit && typeof commit.get === 'function' ? commit.get('commitMessage') : '';
+    var id = String(this.get('id'));
+    if (circle.node && typeof document !== 'undefined') {
+      var label = msg ? (id + ': ' + msg) : id;
+      var titleEl = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+      titleEl.textContent = label;
+      circle.node.appendChild(titleEl);
+      circle.node.setAttribute('aria-label', label);
+      circle.node.setAttribute('tabindex', '0');
+    }
+    return circle;
   }
 
   makeText(paper) {

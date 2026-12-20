@@ -192,12 +192,21 @@ GitVisuals.prototype.toScreenCoords = function(pos) {
     return paddingTop + frac * (total - paddingBelow - paddingTop);
   };
 
-  var x = shrink(pos.x, this.paper.width, padding.widthPadding);
+  var levelBlob = this.getLevelBlob ? this.getLevelBlob() : {};
+  var isHorizontal = levelBlob.direccion === 'horizontal';
+  var px = isHorizontal ? pos.y : pos.x;
+  var py = isHorizontal ? pos.x : pos.y;
+
+  var x = shrink(px, this.paper.width, padding.widthPadding);
   var y =
-    asymShrink(pos.y, this.paper.height, padding.topHeightPadding, padding.bottomHeightPadding);
+    asymShrink(py, this.paper.height, padding.topHeightPadding, padding.bottomHeightPadding);
 
   if (GlobalStateStore.getFlipTreeY()) {
-    y = this.paper.height - y;
+    if (isHorizontal) {
+      x = this.paper.width - x;
+    } else {
+      y = this.paper.height - y;
+    }
   }
 
   return {x: x, y: y};
