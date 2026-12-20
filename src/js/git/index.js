@@ -767,6 +767,47 @@ GitEngine.prototype.getDetachedHead = function() {
   return targetType !== 'branch';
 };
 
+GitEngine.prototype.getLevelBlob = function() {
+  if (this.levelBlob) {
+    return this.levelBlob;
+  }
+  if (this.gitVisuals && typeof this.gitVisuals.getLevelBlob === 'function') {
+    return this.gitVisuals.getLevelBlob() || {};
+  }
+  return {};
+};
+
+GitEngine.prototype.isStrictUpstream = function() {
+  var blob = this.getLevelBlob();
+  if (blob.estricto) {
+    return true;
+  }
+  return typeof document !== 'undefined' &&
+    Boolean(document.body && document.body.classList && document.body.classList.contains('incrustado'));
+};
+
+GitEngine.prototype.isBranchProtected = function(branchName) {
+  var blob = this.getLevelBlob();
+  var protectedList = blob.protegidas;
+  if (!Array.isArray(protectedList) || !protectedList.length) {
+    return false;
+  }
+  return protectedList.some(function(pattern) {
+    if (typeof pattern !== 'string') {
+      return false;
+    }
+    var escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    return new RegExp('^' + escaped + '$').test(branchName);
+  });
+};
+
+GitEngine.prototype.normalizeOriginRef = function(ref) {
+  if (typeof ref === 'string' && ref.indexOf('origin/') === 0 && !this.refs[ref]) {
+    return ORIGIN_PREFIX + ref.slice('origin/'.length);
+  }
+  return ref;
+};
+
 GitEngine.prototype.validateBranchName = function(name) {
   // Lets escape some of the nasty characters
   name = name.replace(/&#x2F;/g,"\/");
@@ -775,7 +816,8 @@ GitEngine.prototype.validateBranchName = function(name) {
   // can contain a slash or dash, and then ends with alpha
   if (
     !/^\w([.\/\-]?\w+)*$/.test(name) ||
-    name.search('o/') === 0
+    name.search('o/') === 0 ||
+    name.search('origin/') === 0
   ) {
     throw new GitError({
       msg: intl.str(
@@ -800,8 +842,8 @@ GitEngine.prototype.validateBranchName = function(name) {
       )
     });
   }
-  if (name.length > 9) {
-    name = name.slice(0, 9);
+  if (name.length > 30) {
+    name = name.slice(0, 30);
     this.command.addWarning(
       intl.str(
         'branch-name-short',
@@ -826,7 +868,7 @@ GitEngine.prototype.validateAndMakeBranch = function(id, target) {
   return this.makeBranch(id, target);
 };
 
-GitEngine.prototype.validateAndMakeTag = function(id, target) {
+GitEngine.prototype.validateAndMakeTag = function(id, target, options) {
   id = this.validateBranchName(id);
   if (this.refs[id]) {
     throw new GitError({
@@ -837,7 +879,7 @@ GitEngine.prototype.validateAndMakeTag = function(id, target) {
     });
   }
 
-  this.makeTag(id, target);
+  this.makeTag(id, target, options);
 };
 
 GitEngine.prototype.makeBranch = function(id, target) {
@@ -855,15 +897,19 @@ GitEngine.prototype.makeBranch = function(id, target) {
   return branch;
 };
 
-GitEngine.prototype.makeTag = function(id, target) {
+GitEngine.prototype.makeTag = function(id, target, options) {
   if (this.refs[id]) {
     throw new Error('woah already have that');
   }
 
-  var tag = new Tag({
+  var tagAttrs = {
     target: target,
     id: id
-  });
+  };
+  if (options && options.message) {
+    tagAttrs.message = options.message;
+  }
+  var tag = new Tag(tagAttrs);
   this.tagCollection.add(tag);
   this.refs[tag.get('id')] = tag;
   return tag;
@@ -1002,10 +1048,25 @@ GitEngine.prototype.makeCommit = function(parents, id, options) {
   return commit;
 };
 
-GitEngine.prototype.revert = function(whichCommits) {
-  // resolve the commits we will rebase
+GitEngine.prototype.revert = function(whichCommits, options) {
+  options = options || {};
+  // resolve the commits we will revert
   var toRevert = whichCommits.map(function(stringRef) {
-    return this.getCommitFromRef(stringRef);
+    var commit = this.getCommitFromRef(stringRef);
+    var parents = commit.get('parents') || [];
+    if (parents.length > 1) {
+      if (!options.mainline) {
+        throw new GitError({
+          msg: 'error: commit ' + commit.get('id') + ' is a merge but no -m option was given.'
+        });
+      }
+      if (options.mainline > parents.length) {
+        throw new GitError({
+          msg: 'error: commit ' + commit.get('id') + ' does not have parent ' + options.mainline
+        });
+      }
+    }
+    return commit;
   }, this);
 
   var chain = Promise.resolve();
@@ -1025,12 +1086,19 @@ GitEngine.prototype.revert = function(whichCommits) {
       oldCommit: this.resolveName(oldCommit),
       oldMsg: oldCommit.get('commitMessage')
     });
+    var extraAttrs = Object.assign({
+      commitMessage: commitMessage
+    }, this.copiedChangedFiles(oldCommit));
+    if ((oldCommit.get('parents') || []).length > 1 && options.mainline) {
+      extraAttrs.revertedMerge = {
+        commit: oldCommit.get('id'),
+        mainline: options.mainline
+      };
+    }
     var newCommit = this.makeCommit(
       [base],
       newId,
-      Object.assign({
-        commitMessage: commitMessage
-      }, this.copiedChangedFiles(oldCommit))
+      extraAttrs
     );
     base = newCommit;
 
@@ -1207,10 +1275,89 @@ GitEngine.prototype.getTargetGraphDifference = function(
   return inOrder;
 };
 
+GitEngine.prototype.pushTags = function(tagList) {
+  var self = this;
+  var pushedAny = false;
+  var chain = Promise.resolve();
+
+  tagList.forEach(function(tag) {
+    var tagId = tag.get('id');
+    var targetCommit = self.getCommitFromRef(tag);
+    var targetId = targetCommit.get('id');
+    var existingRemoteTag = self.origin.refs[tagId];
+    if (existingRemoteTag && existingRemoteTag.get('type') === 'tag' &&
+        self.origin.getCommitFromRef(existingRemoteTag).get('id') === targetId) {
+      return;
+    }
+
+    pushedAny = true;
+    // Copy missing commits reachable from targetCommit to origin.
+    var missing = [];
+    var visited = {};
+    var collect = function(commit) {
+      var cid = commit.get('id');
+      if (visited[cid] || self.origin.refs[cid]) {
+        return;
+      }
+      visited[cid] = true;
+      (commit.get('parents') || []).forEach(collect);
+      missing.push(commit);
+    };
+    collect(targetCommit);
+
+    missing.forEach(function(commit) {
+      chain = chain.then(function() {
+        if (self.origin.refs[commit.get('id')]) {
+          return Promise.resolve();
+        }
+        var parents = (commit.get('parents') || []).map(function(p) {
+          return self.origin.refs[p.get('id')];
+        });
+        var newCommit = self.origin.makeCommit(parents, commit.get('id'));
+        return self.animationFactory.playCommitBirthPromiseAnimation(
+          newCommit,
+          self.origin.gitVisuals
+        );
+      });
+    });
+
+    chain = chain.then(function() {
+      var remoteCommit = self.origin.refs[targetId];
+      if (!self.origin.refs[tagId]) {
+        self.origin.makeTag(tagId, remoteCommit, tag.get('message') ? { message: tag.get('message') } : undefined);
+      } else if (self.origin.refs[tagId].get('type') === 'tag') {
+        self.origin.refs[tagId].set('target', remoteCommit);
+      }
+      return self.animationFactory.playRefreshAnimation(self.origin.gitVisuals);
+    });
+  });
+
+  if (!pushedAny) {
+    throw new GitError({
+      msg: intl.str('git-error-origin-fetch-uptodate')
+    });
+  }
+  return chain;
+};
+
 GitEngine.prototype.push = function(options) {
   options = options || {};
 
+  if (options.tags && !options.source) {
+    var allTags = this.tagCollection.toArray();
+    var tagChain = this.pushTags(allTags);
+    if (!options.dontResolvePromise) {
+      this.animationQueue.thenFinish(tagChain);
+    }
+    return;
+  }
+
   if (options.source === "") {
+    if (this.isBranchProtected(options.destination)) {
+      throw new GitError({
+        msg: 'remote: GitLab: You are not allowed to push code to protected branches on this project.'
+      });
+    }
     // delete case
     this.pushDeleteRemoteBranch(
       this.refs[ORIGIN_PREFIX + options.destination],
@@ -1221,16 +1368,45 @@ GitEngine.prototype.push = function(options) {
 
   var sourceBranch = this.resolveID(options.source);
   if (sourceBranch && sourceBranch.attributes.type === 'tag') {
+    var singleTagChain = this.pushTags([sourceBranch]);
+    if (!options.dontResolvePromise) {
+      this.animationQueue.thenFinish(singleTagChain);
+    }
+    return;
+  }
+
+  if (this.isBranchProtected(options.destination)) {
     throw new GitError({
-      msg: intl.str('git-error-push-tag-source'),
+      msg: 'remote: GitLab: You are not allowed to push code to protected branches on this project.'
     });
   }
 
+  var effectiveForce = Boolean(options.force);
+  if (options.forceWithLease && this.origin.doesRefExist(options.destination)) {
+    var remoteOnOrigin = this.origin.resolveID(options.destination);
+    var localTracking = this.refs[ORIGIN_PREFIX + options.destination];
+    if (!localTracking) {
+      throw new GitError({
+        msg: '! [rejected] ' + options.destination + ' -> ' + options.destination + ' (stale info)'
+      });
+    }
+    var expectedId = this.getCommitFromRef(localTracking).get('id');
+    var actualId = this.origin.getCommitFromRef(remoteOnOrigin).get('id');
+    if (expectedId !== actualId) {
+      throw new GitError({
+        msg: '! [rejected] ' + options.destination + ' -> ' + options.destination + ' (stale info)'
+      });
+    }
+    effectiveForce = true;
+  }
+
+  var createdRemoteBranch = false;
   if (!this.origin.doesRefExist(options.destination)) {
     this.makeBranchOnOriginAndTrack(
       options.destination,
       this.getCommitFromRef(sourceBranch)
     );
+    createdRemoteBranch = true;
     // play an animation now since we might not have to fast forward
     // anything... this is weird because we are punting an animation
     // and not resolving the promise but whatever
@@ -1241,7 +1417,7 @@ GitEngine.prototype.push = function(options) {
   var sourceLocation = this.resolveID(options.source || 'HEAD');
 
   // first check if this is even allowed by checking the sync between
-  if (!options.force) {
+  if (!effectiveForce) {
     this.checkUpstreamOfSource(
       this,
       this.origin,
@@ -1261,7 +1437,17 @@ GitEngine.prototype.push = function(options) {
     }
   );
   if (!commitsToMake.length) {
-    if (!options.force) {
+    if (!effectiveForce) {
+      if (options.setUpstream && sourceBranch && sourceBranch.get('type') === 'branch') {
+        var trackingRef = this.refs[ORIGIN_PREFIX + options.destination];
+        if (trackingRef) {
+          this.setLocalToTrackRemote(sourceBranch, trackingRef);
+        }
+        return;
+      }
+      if (createdRemoteBranch) {
+        return;
+      }
       // We are already up to date, and we can't be deleting
       // either since we don't have --force
       throw new GitError({
@@ -1271,6 +1457,13 @@ GitEngine.prototype.push = function(options) {
       var sourceCommit = this.getCommitFromRef(sourceBranch);
       var originCommit = this.getCommitFromRef(branchOnRemote);
       if (sourceCommit.id === originCommit.id) {
+        if (options.setUpstream && sourceBranch && sourceBranch.get('type') === 'branch') {
+          var upRef = this.refs[ORIGIN_PREFIX + options.destination];
+          if (upRef) {
+            this.setLocalToTrackRemote(sourceBranch, upRef);
+          }
+          return;
+        }
         // This is essentially also being up to date
         throw new GitError({
           msg: intl.str('git-error-origin-fetch-uptodate')
@@ -1338,8 +1531,28 @@ GitEngine.prototype.push = function(options) {
   chain = chain.then(function() {
     var localCommit = this.getCommitFromRef(sourceLocation);
     this.setTargetLocation(this.resolveID(ORIGIN_PREFIX + options.destination), localCommit);
+    if (options.setUpstream && sourceBranch && sourceBranch.get('type') === 'branch') {
+      var tracking = this.refs[ORIGIN_PREFIX + options.destination];
+      if (tracking && sourceBranch.getRemoteTrackingBranchID() !== tracking.get('id')) {
+        this.setLocalToTrackRemote(sourceBranch, tracking);
+      }
+    }
     return this.animationFactory.playRefreshAnimation(this.gitVisuals);
   }.bind(this));
+
+  if (options.tags) {
+    chain = chain.then(function() {
+      var tags = this.tagCollection.toArray();
+      if (!tags.length) {
+        return;
+      }
+      try {
+        return this.pushTags(tags);
+      } catch (e) {
+        // tags already up to date
+      }
+    }.bind(this));
+  }
 
   if (!options.dontResolvePromise) {
     this.animationQueue.thenFinish(chain);
@@ -1373,9 +1586,41 @@ GitEngine.prototype.pushDeleteRemoteBranch = function(
   this.origin.externalRefresh();
 };
 
+GitEngine.prototype.pruneRemoteTrackingBranches = function() {
+  var self = this;
+  var stale = [];
+  this.branchCollection.each(function(branch) {
+    if (!branch.getIsRemote()) {
+      return;
+    }
+    var baseId = branch.getBaseID();
+    if (!self.origin.refs[baseId]) {
+      stale.push(branch);
+    }
+  });
+  stale.forEach(function(remoteBranch) {
+    var remoteId = remoteBranch.get('id');
+    self.deleteBranch(remoteBranch);
+    self.branchCollection.each(function(localBranch) {
+      if (localBranch.getRemoteTrackingBranchID() === remoteId) {
+        localBranch.setRemoteTrackingBranchID(null);
+      }
+    });
+  });
+  return stale.length;
+};
+
 GitEngine.prototype.fetch = function(options) {
   options = options || {};
   var didMakeBranch;
+  var prunedCount = 0;
+
+  if (options.prune) {
+    prunedCount = this.pruneRemoteTrackingBranches();
+    if (prunedCount > 0) {
+      options.dontThrowOnNoFetch = true;
+    }
+  }
 
   // first check for super stupid case where we are just making
   // a branch with fetch...
@@ -1575,7 +1820,9 @@ GitEngine.prototype.pull = function(options) {
   if (options.isRebase) {
     this.pullFinishWithRebase(pendingFetch, localBranch, destBranch);
   } else {
-    this.pullFinishWithMerge(pendingFetch, localBranch, destBranch);
+    this.pullFinishWithMerge(pendingFetch, localBranch, destBranch, {
+      ffOnly: Boolean(options.ffOnly)
+    });
   }
 };
 
@@ -1645,14 +1892,22 @@ GitEngine.prototype.pullFinishWithRebase = function(
 GitEngine.prototype.pullFinishWithMerge = function(
   pendingFetch,
   localBranch,
-  remoteBranch
+  remoteBranch,
+  options
 ) {
+  options = options || {};
   var chain = pendingFetch.chain;
 
   chain = chain.then(function() {
     if (this.mergeCheck(remoteBranch, localBranch)) {
       this.command.set('error', new CommandResult({
         msg: intl.str('git-result-uptodate')
+      }));
+      throw SHORT_CIRCUIT_CHAIN;
+    }
+    if (options.ffOnly && !this.isUpstreamOf(localBranch, remoteBranch)) {
+      this.command.set('error', new GitError({
+        msg: 'fatal: Not possible to fast-forward, aborting.'
       }));
       throw SHORT_CIRCUIT_CHAIN;
     }
@@ -1876,6 +2131,7 @@ GitEngine.prototype.doesRefExist = function(ref) {
 
 GitEngine.prototype.resolveStringRef = function(ref) {
   ref = this.crappyUnescape(ref);
+  ref = this.normalizeOriginRef(ref);
 
   if (this.refs[ref]) {
     return this.refs[ref];
@@ -1888,10 +2144,10 @@ GitEngine.prototype.resolveStringRef = function(ref) {
   // Attempt to split ref string into a reference and a string of ~ and ^ modifiers.
   var startRef = null;
   var relative = null;
-  var regex = /^([a-zA-Z0-9]+)(([~\^]\d*)*)$/;
+  var regex = /^([a-zA-Z0-9._\/\-]+)(([~\^]\d*)*)$/;
   var matches = regex.exec(ref);
   if (matches) {
-    startRef = matches[1];
+    startRef = this.normalizeOriginRef(matches[1]);
     relative = matches[2];
   } else {
     throw new GitError({
@@ -2718,6 +2974,12 @@ GitEngine.prototype.merge = function(targetSource, options) {
     return;
   }
 
+  if (options.ffOnly) {
+    throw new GitError({
+      msg: 'fatal: Not possible to fast-forward, aborting.'
+    });
+  }
+
   // now the part of making a merge commit
   var parent1 = this.getCommitFromRef(currentLocation);
   var parent2 = this.getCommitFromRef(targetSource);
@@ -2802,12 +3064,12 @@ GitEngine.prototype.forceBranch = function(branchName, where) {
   this.setTargetLocation(branch, whereCommit);
 };
 
-GitEngine.prototype.branch = function(name, ref) {
+GitEngine.prototype.branch = function(name, ref, options) {
   var target = this.getCommitFromRef(ref);
   var newBranch = this.validateAndMakeBranch(name, target);
 
   ref = this.resolveID(ref);
-  if (this.isRemoteBranchRef(ref)) {
+  if (this.isRemoteBranchRef(ref) && !(options && options.noTrack)) {
     this.setLocalToTrackRemote(newBranch, ref);
   }
 };
@@ -2845,9 +3107,9 @@ GitEngine.prototype.isRemoteBranchRef = function(ref) {
   return resolved.getIsRemote();
 };
 
-GitEngine.prototype.tag = function(name, ref) {
+GitEngine.prototype.tag = function(name, ref, options) {
   var target = this.getCommitFromRef(ref);
-  this.validateAndMakeTag(name, target);
+  this.validateAndMakeTag(name, target, options);
 };
 
 GitEngine.prototype.describe = function(ref) {
@@ -2949,7 +3211,8 @@ GitEngine.prototype.renameBranch = function(oldName, newName, force) {
   this.deleteBranch(oldBranch);
 };
 
-GitEngine.prototype.validateAndDeleteBranch = function(name) {
+GitEngine.prototype.validateAndDeleteBranch = function(name, options) {
+  options = options || {};
   // trying to delete, lets check our refs
   var target = this.resolveID(name);
 
@@ -2968,6 +3231,16 @@ GitEngine.prototype.validateAndDeleteBranch = function(name) {
     throw new GitError({
       msg: intl.str('git-error-remote-branch')
     });
+  }
+  if (!options.force) {
+    var trackingId = branch.getRemoteTrackingBranchID && branch.getRemoteTrackingBranchID();
+    var reference = (trackingId && this.refs[trackingId]) ? this.refs[trackingId] : 'HEAD';
+    if (!this.isUpstreamOf(branch, reference)) {
+      throw new GitError({
+        msg: "error: The branch '" + branch.get('id') + "' is not fully merged.\n" +
+          "If you are sure you want to delete it, run 'git branch -D " + branch.get('id') + "'."
+      });
+    }
   }
   this.deleteBranch(branch);
 };
@@ -3090,10 +3363,16 @@ GitEngine.prototype.addFiles = function(paths) {
   if (!paths || !paths.length) {
     toStage = this.getUnstagedChanges();
   } else {
+    for (var i = 0; i < paths.length; i++) {
+      if (this.workingChanges[paths[i]] === undefined) {
+        throw new GitError({
+          msg: "fatal: pathspec '" + paths[i] + "' did not match any files"
+        });
+      }
+    }
     toStage = paths;
   }
   toStage.forEach(function(path) {
-    // only stage things git actually knows about
     if (this.workingChanges[path] !== undefined) {
       this.workingChanges[path] = 'staged';
     }
@@ -3227,13 +3506,61 @@ GitEngine.prototype.revlist = function(refs) {
   });
 };
 
-GitEngine.prototype.log = function(refs) {
-  var range = new RevisionRange(this, refs);
-
-  // now go through and collect logs
-  var bigLogStr = range.formatRevisions(function(c) {
+GitEngine.prototype.log = function(refs, options) {
+  options = options || {};
+  var formatCommit = function(c) {
+    if (options.oneline) {
+      var prefix = options.graph ? '* ' : '';
+      var msg = String(c.get('commitMessage') || '').split('\n')[0];
+      return prefix + c.id + (msg ? ' ' + msg : '') + '\n';
+    }
     return c.getLogEntry();
-  });
+  };
+
+  var bigLogStr;
+  if (options.all) {
+    var allRefs = [];
+    this.branchCollection.each(function(branch) {
+      allRefs.push(branch.get('id'));
+    });
+    this.tagCollection.each(function(tag) {
+      allRefs.push(tag.get('id'));
+    });
+    allRefs.push('HEAD');
+    var seen = {};
+    var commits = [];
+    allRefs.forEach(function(ref) {
+      var upstream = Graph.getUpstreamSet(this, ref);
+      Object.keys(upstream).forEach(function(id) {
+        if (!seen[id] && this.refs[id]) {
+          seen[id] = true;
+          commits.push(this.refs[id]);
+        }
+      }, this);
+    }, this);
+    var orderMap = {};
+    this.commitCollection.toArray().forEach(function(c, idx) {
+      orderMap[c.get('id')] = idx;
+    });
+    commits.sort(function(a, b) {
+      var da = a.get('depth') || 0;
+      var db = b.get('depth') || 0;
+      if (db !== da) {
+        return db - da;
+      }
+      return (orderMap[b.get('id')] || 0) - (orderMap[a.get('id')] || 0);
+    });
+    var sep = options.oneline ? '<br/>' : '';
+    bigLogStr = commits.map(function(c) {
+      return formatCommit(c).replace(/\n$/, '');
+    }).join(sep || '<br/>');
+  } else {
+    var range = new RevisionRange(this, refs);
+    bigLogStr = range.formatRevisions(formatCommit);
+    if (options.oneline) {
+      bigLogStr = bigLogStr.replace(/\n/g, '<br/>');
+    }
+  }
 
   throw new CommandResult({
     msg: bigLogStr

@@ -260,7 +260,8 @@ class Level extends Sandbox {
     var el = options.el || this.getDefaultVisEl();
     var visOptions = {
       el: el,
-      treeString: options.level.startTree
+      treeString: options.level.startTree,
+      levelBlob: options.level
     };
     if (embedded && !options.el) {
       visOptions.containerElement = el;

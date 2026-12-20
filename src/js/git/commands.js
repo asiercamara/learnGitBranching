@@ -216,7 +216,9 @@ var commandConfig = {
     descriptionKey: 'command-description-pull',
     options: [
       { names: ['--force', '-f'] },
-      '--rebase'
+      '--rebase',
+      '--no-rebase',
+      '--ff-only'
     ],
     execute: function(engine, command) {
       if (!engine.hasOrigin()) {
@@ -283,7 +285,8 @@ var commandConfig = {
         source: source,
         destination: destination,
         force: force,
-        isRebase: !!commandOptions['--rebase']
+        isRebase: !!commandOptions['--rebase'] && !commandOptions['--no-rebase'],
+        ffOnly: !!commandOptions['--ff-only']
       });
     }
   },
@@ -347,10 +350,11 @@ var commandConfig = {
   },
 
   clone: {
-    regex: /^git +clone *?$/,
+    regex: /^git +clone($|\s)/,
     descriptionKey: 'command-description-clone',
     execute: function(engine, command) {
-      command.acceptNoGeneralArgs();
+      var generalArgs = command.getGeneralArgs();
+      command.validateArgBounds(generalArgs, 0, 1);
       if (!engine.clonePending) {
         if (engine.hasOrigin()) {
           // e.g. running `git clone` twice in a clone level -- suggesting
@@ -401,7 +405,8 @@ var commandConfig = {
     regex: /^git +fetch($|\s)/,
     descriptionKey: 'command-description-fetch',
     options: [
-      { names: ['--force', '-f'] }
+      { names: ['--force', '-f'] },
+      { names: ['-p', '--prune'] }
     ],
     execute: function(engine, command) {
       if (!engine.hasOrigin()) {
@@ -448,7 +453,8 @@ var commandConfig = {
       engine.fetch({
         source: source,
         destination: destination,
-        force: force
+        force: force,
+        prune: !!commandOptions['-p']
       });
     }
   },
@@ -478,7 +484,7 @@ var commandConfig = {
         command.validateArgBounds(generalArgs, 1, Number.MAX_VALUE, '-d');
 
         generalArgs.forEach(function(name) {
-          engine.validateAndDeleteBranch(name);
+          engine.validateAndDeleteBranch(name, { force: !!commandOptions['-D'] });
         });
         return;
       }
@@ -599,7 +605,8 @@ var commandConfig = {
       var commandOptions = command.getOptionsMap();
       var generalArgs = command.getGeneralArgs();
       var staged = !!commandOptions['--staged'];
-      engine.restoreFiles(generalArgs, { staged: staged });
+      var restoreAll = generalArgs.indexOf('.') !== -1;
+      engine.restoreFiles(restoreAll ? null : generalArgs, { staged: staged });
     }
   },
 
@@ -640,11 +647,26 @@ var commandConfig = {
   revert: {
     regex: /^git +revert($|\s)/,
     descriptionKey: 'command-description-revert',
+    options: [
+      { names: ['-m', '--mainline'], args: 1 }
+    ],
     execute: function(engine, command) {
+      var commandOptions = command.getOptionsMap();
       var generalArgs = command.getGeneralArgs();
+      var mainline = null;
+      if (commandOptions['-m']) {
+        var mArgs = commandOptions['-m'];
+        command.validateArgBounds(mArgs, 1, 1, '-m');
+        mainline = parseInt(mArgs[0], 10);
+        if (isNaN(mainline) || mainline < 1) {
+          throw new GitError({
+            msg: 'error: mainline parent number must be >= 1'
+          });
+        }
+      }
 
       command.validateArgBounds(generalArgs, 1, Number.MAX_VALUE);
-      engine.revert(generalArgs);
+      engine.revert(generalArgs, { mainline: mainline });
     }
   },
 
@@ -653,6 +675,7 @@ var commandConfig = {
     descriptionKey: 'command-description-merge',
     options: [
       '--no-ff',
+      '--ff-only',
       '--squash'
     ],
     execute: function(engine, command) {
@@ -665,6 +688,7 @@ var commandConfig = {
         generalArgs[0],
         {
           noFF: !!commandOptions['--no-ff'],
+          ffOnly: !!commandOptions['--ff-only'],
           squash: !!commandOptions['--squash']
         }
       );
@@ -742,11 +766,23 @@ var commandConfig = {
     dontCountForGolf: true,
     regex: /^git +log($|\s)/,
     descriptionKey: 'command-description-log',
+    options: [
+      '--oneline',
+      '--graph',
+      '--all'
+    ],
     execute: function(engine, command) {
+      var commandOptions = command.getOptionsMap();
       var generalArgs = command.getGeneralArgs();
-
-      command.impliedHead(generalArgs, 0);
-      engine.log(generalArgs);
+      var all = !!commandOptions['--all'];
+      if (!all) {
+        command.impliedHead(generalArgs, 0);
+      }
+      engine.log(generalArgs, {
+        oneline: !!commandOptions['--oneline'],
+        graph: !!commandOptions['--graph'],
+        all: all
+      });
     }
   },
 
@@ -887,6 +923,9 @@ var commandConfig = {
     descriptionKey: 'command-description-push',
     options: [
       { names: ['--force', '-f'] },
+      '--force-with-lease',
+      { names: ['-u', '--set-upstream'] },
+      '--tags',
       { names: ['--delete', '-d'] }
     ],
     execute: function(engine, command) {
@@ -902,6 +941,9 @@ var commandConfig = {
       var sourceObj;
       var commandOptions = command.getOptionsMap();
       var force = !!commandOptions['--force'];
+      var forceWithLease = !!commandOptions['--force-with-lease'];
+      var setUpstream = !!commandOptions['-u'];
+      var pushTags = !!commandOptions['--tags'];
       var isDelete = !!commandOptions['--delete'];
 
       // git push is pretty complex in terms of
@@ -911,6 +953,15 @@ var commandConfig = {
       command.twoArgsForOrigin(generalArgs);
       assertOriginSpecified(generalArgs);
       var firstArg = generalArgs[1];
+
+      if (pushTags && !firstArg && !isDelete) {
+        engine.push({
+          tags: true,
+          force: force,
+          forceWithLease: forceWithLease
+        });
+        return;
+      }
 
       if(isDelete) {
         if(!firstArg) {
@@ -958,12 +1009,21 @@ var commandConfig = {
 
         // HOWEVER we push to either the remote tracking branch we have
         // OR a new named branch if we aren't tracking anything
-        if (sourceObj.getRemoteTrackingBranchID &&
+        if (sourceObj.get('type') === 'tag') {
+          destination = source;
+        } else if (sourceObj.getRemoteTrackingBranchID &&
             sourceObj.getRemoteTrackingBranchID()) {
           assertBranchIsRemoteTracking(engine, source);
           var remoteBranch = sourceObj.getRemoteTrackingBranchID();
           destination = engine.resolveID(remoteBranch).getBaseID();
         } else {
+          if (!firstArg && !setUpstream && sourceObj.get('type') === 'branch' && engine.isStrictUpstream()) {
+            throw new GitError({
+              msg: 'fatal: The current branch ' + source + ' has no upstream branch.\n' +
+                'To push the current branch and set the remote as upstream, use\n\n' +
+                '    git push --set-upstream origin ' + source
+            });
+          }
           destination = validateBranchName(engine, source);
         }
       }
@@ -976,7 +1036,10 @@ var commandConfig = {
         // are always, always strings. very important :D
         destination: destination,
         source: source,
-        force: force
+        force: force,
+        forceWithLease: forceWithLease,
+        setUpstream: setUpstream,
+        tags: pushTags
       });
     }
   },
@@ -1004,11 +1067,19 @@ var commandConfig = {
     regex: /^git +tag($|\s)/,
     descriptionKey: 'command-description-tag',
     options: [
-      { names: ['-d', '--delete'] }
+      { names: ['-d', '--delete'] },
+      { names: ['-a', '--annotate'] },
+      { names: ['-m', '--message'], args: 1 }
     ],
     execute: function(engine, command) {
       var generalArgs = command.getGeneralArgs();
       var commandOptions = command.getOptionsMap();
+      var tagMessage = null;
+      if (commandOptions['-m']) {
+        var msgArgs = commandOptions['-m'];
+        command.validateArgBounds(msgArgs, 1, 1, '-m');
+        tagMessage = msgArgs[0];
+      }
 
       if (commandOptions['-d']) {
         // like "git branch -d", this takes any number of tags
@@ -1050,7 +1121,10 @@ var commandConfig = {
       }
 
       command.twoArgsImpliedHead(generalArgs);
-      engine.tag(generalArgs[0], generalArgs[1]);
+      engine.tag(generalArgs[0], generalArgs[1], {
+        annotated: !!commandOptions['-a'],
+        message: tagMessage
+      });
     }
   },
 
@@ -1065,6 +1139,7 @@ var commandConfig = {
       // to a remote start-point automatically (the same path
       // "git checkout -b <branch> <remote>" already uses)
       { names: ['-t', '--track'] },
+      '--no-track',
       { names: ['-d', '--detach'] }
     ],
     execute: function(engine, command) {
@@ -1079,7 +1154,7 @@ var commandConfig = {
         command.twoArgsImpliedHead(args, '-c');
 
         let validId = engine.validateBranchName(args[0]);
-        engine.branch(validId, args[1]);
+        engine.branch(validId, args[1], { noTrack: !!commandOptions['--no-track'] });
         engine.checkout(validId);
         return;
       }
