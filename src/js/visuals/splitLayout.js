@@ -297,9 +297,9 @@ function computeSplitLayout(params) {
       return;
     }
     if (ov.side === 'left') {
-      arrowBoxes.push({ x: node.x - nodeRadius - 30, y: node.y, w: nodeRadius + 30, h: 30 });
+      arrowBoxes.push({ x: node.x - nodeRadius - 22, y: node.y - 14, w: nodeRadius + 22, h: 28 });
     } else if (ov.side === 'right') {
-      arrowBoxes.push({ x: node.x, y: node.y - 30, w: nodeRadius + 30, h: 30 });
+      arrowBoxes.push({ x: node.x, y: node.y - 14, w: nodeRadius + 22, h: 28 });
     }
   });
 
