@@ -11,6 +11,20 @@ var STATUSES = keyMirror({
   finished: null
 });
 
+var SAFE_TAG_RE = /^<\/?(br|b|i|code)(\s*\/?)>$|^<a\s+[^>]*>$|^<\/a>$/i;
+
+function sanitizeCommandHtml(str) {
+  if (typeof str !== 'string' || !str) {
+    return '';
+  }
+  return str.replace(/<[^>]*>|<|>/g, function(match) {
+    if (SAFE_TAG_RE.test(match)) {
+      return match;
+    }
+    return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  });
+}
+
 class CommandView extends React.Component{
 
   componentDidMount() {
@@ -55,7 +69,7 @@ class CommandView extends React.Component{
           <span className="prompt">{'$'}</span>
           {' '}
           <span dangerouslySetInnerHTML={{
-              __html: this.state.rawStr
+              __html: sanitizeCommandHtml(this.state.rawStr)
             }}
           />
           <span className="icons transitionAllSlow">
@@ -97,7 +111,7 @@ class CommandView extends React.Component{
           <p
             key={'paragraph_' + i}
             dangerouslySetInnerHTML={{
-              __html: paragraphs[i]
+              __html: sanitizeCommandHtml(paragraphs[i])
             }}
           />
         );

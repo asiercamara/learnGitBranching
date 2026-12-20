@@ -36,50 +36,164 @@ function makeChips(paths, status) {
   });
 }
 
-// Pure: turn engine state into "what the panel should show right now".
-function getPanelModel(gitEngine) {
-  if (!gitEngine || !gitEngine.changesModelEngaged) {
-    return { engaged: false, zones: [] };
+function getMesaLabels() {
+  var embed = require('../util/embed');
+  if (embed.isEmbedded()) {
+    return {
+      conflict: '! Conflictos',
+      working: 'Tu mesa',
+      staging: 'En la próxima foto',
+      stash: 'Cajón',
+      empty: 'vacía',
+      stripStashPrefix: true,
+    };
   }
+  return {
+    conflict: '! Conflictos',
+    working: 'Working Directory',
+    staging: 'Staging Area',
+    stash: 'Stash',
+    empty: 'clean',
+    stripStashPrefix: false,
+  };
+}
 
+function shouldShowGoalMesa(gitEngine) {
+  var visuals = gitEngine && gitEngine.gitVisuals;
+  if (!visuals || !visuals.getIsGoalVis || !visuals.getIsGoalVis()) {
+    return true;
+  }
+  var blob = visuals.getLevelBlob ? visuals.getLevelBlob() : {};
+  var hasChanges = gitEngine.workingChanges && Object.keys(gitEngine.workingChanges).length > 0;
+  var hasStash = Array.isArray(gitEngine.stashStack) && gitEngine.stashStack.length > 0;
+  return Boolean(blob.compareWorkingChanges && (hasChanges || hasStash));
+}
+
+function buildMesaZones(gitEngine) {
+  if (!gitEngine || !gitEngine.changesModelEngaged) {
+    return [];
+  }
+  if (!shouldShowGoalMesa(gitEngine)) {
+    return [];
+  }
+  var labels = getMesaLabels();
   var zones = [];
   var conflicted = gitEngine.getConflictedChanges ? gitEngine.getConflictedChanges() : [];
   if (conflicted.length) {
     zones.push({
       key: 'conflict',
-      title: ZONE_TITLES.conflict,
+      title: labels.conflict,
       chips: conflicted.slice().sort().map(function(path) {
         return { path: '! ' + path, status: 'conflicto', file: path };
       })
     });
   }
-
   zones.push(
     {
       key: 'working',
-      title: ZONE_TITLES.working,
+      title: labels.working,
       chips: makeChips(gitEngine.getUnstagedChanges(), 'modified')
     },
     {
       key: 'staging',
-      title: ZONE_TITLES.staging,
+      title: labels.staging,
       chips: makeChips(gitEngine.getStagedChanges(), 'staged')
     }
   );
-
   if (Array.isArray(gitEngine.stashStack) && gitEngine.stashStack.length) {
     zones.push({
       key: 'stash',
-      title: ZONE_TITLES.stash,
+      title: labels.stash,
       chips: gitEngine.stashStack.map(function(entry, idx) {
         return {
-          path: 'stash@{' + idx + '}: ' + entry.message,
+          path: labels.stripStashPrefix
+            ? entry.message
+            : ('stash@{' + idx + '}: ' + entry.message),
           status: 'stash'
         };
       })
     });
   }
+  return zones;
+}
 
+function syncEmbeddedMesaBar(gitEngine) {
+  if (typeof document === 'undefined' || !gitEngine) {
+    return;
+  }
+  if (gitEngine.isOrigin && gitEngine.isOrigin()) {
+    return;
+  }
+  var isGoal = Boolean(gitEngine.gitVisuals && gitEngine.gitVisuals.getIsGoalVis && gitEngine.gitVisuals.getIsGoalVis());
+  var bar = document.getElementById(isGoal ? 'goalMesaBar' : 'mainMesaBar');
+  if (!bar) {
+    return;
+  }
+  var zones = buildMesaZones(gitEngine);
+  if (!zones.length) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+  var labels = getMesaLabels();
+  var prevHeight = bar.offsetHeight;
+  bar.innerHTML = '';
+  bar.style.display = '';
+
+  zones.forEach(function(zone) {
+    var zoneEl = document.createElement('div');
+    zoneEl.className = 'lgbMesaZone';
+    var titleEl = document.createElement('span');
+    titleEl.className = 'lgbMesaTitle';
+    titleEl.textContent = zone.title + ':';
+    zoneEl.appendChild(titleEl);
+
+    if (!zone.chips.length) {
+      var emptyEl = document.createElement('span');
+      emptyEl.className = 'lgbMesaEmpty';
+      emptyEl.textContent = labels.empty;
+      zoneEl.appendChild(emptyEl);
+    } else {
+      zone.chips.forEach(function(chip) {
+        var btn = document.createElement(chip.status === 'stash' ? 'span' : 'button');
+        if (chip.status !== 'stash') {
+          btn.type = 'button';
+          btn.setAttribute('aria-label', 'Editar ' + (chip.file || chip.path));
+          btn.addEventListener('click', function() {
+            if (gitEngine.isFileContentMode && gitEngine.isFileContentMode()) {
+              var Main = require('../app');
+              Main.getEventBaton().trigger('commandSubmitted', 'editar ' + (chip.file || chip.path));
+            }
+          });
+        }
+        btn.className = 'lgbMesaChip is-' + chip.status;
+        btn.textContent = chip.path;
+        zoneEl.appendChild(btn);
+      });
+    }
+    bar.appendChild(zoneEl);
+  });
+
+  // Resize Raphael canvas if the HTML mesa bar changed height so trees stay centered and clear.
+  if (bar.offsetHeight !== prevHeight && gitEngine.gitVisuals && gitEngine.gitVisuals.getVisualization) {
+    var vis = gitEngine.gitVisuals.getVisualization();
+    if (vis && typeof vis.myResize === 'function') {
+      vis.myResize();
+    }
+  }
+}
+
+// Pure: turn engine state into "what the panel should show right now".
+function getPanelModel(gitEngine) {
+  var embed = require('../util/embed');
+  if (embed.isEmbedded()) {
+    // In embedded mode the mesa is rendered as a dedicated non-overlapping HTML bar.
+    return { engaged: false, zones: [] };
+  }
+  var zones = buildMesaZones(gitEngine);
+  if (!zones.length) {
+    return { engaged: false, zones: [] };
+  }
   return { engaged: true, zones: zones };
 }
 
@@ -307,6 +421,10 @@ class VisStagingArea extends VisBase {
 
   // Redraw the panel from current engine state. Safe to call at any time.
   refresh(speed) {
+    var embed = require('../util/embed');
+    if (embed.isEmbedded()) {
+      syncEmbeddedMesaBar(this.getGitEngine());
+    }
     if (!this.paper || !this.panel) {
       return;
     }

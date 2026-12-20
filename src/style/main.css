@@ -1066,21 +1066,24 @@ body.incrustado #commandLineBar #prompt {
 body.incrustado #commandLineBar #prompt span.promptSign {
   font-size: 18px;
   line-height: 1.35;
+  white-space: nowrap;
 }
 
 body.incrustado #commandLineBar #prompt span.cursor {
   display: none;
 }
 
-body.incrustado #commandLineBar p.command,
-body.incrustado #shadow {
+body.incrustado #commandLineBar p.command {
   font-size: 18px;
   line-height: 1.35;
-  margin-left: 20px;
+  margin-left: var(--prompt-offset, 20px);
 }
 
 body.incrustado #shadow {
-  left: 20px;
+  font-size: 18px;
+  line-height: 1.35;
+  margin-left: 0;
+  left: var(--prompt-offset, 20px);
   bottom: 0;
 }
 
@@ -1177,6 +1180,70 @@ body.incrustado .embedVisCanvas svg {
   display: block;
 }
 
+.lgbMesaBar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 6px 10px;
+  background: #1f2328;
+  border-top: 1px solid #3c424a;
+  color: #f3f4f6;
+  font-family: Menlo, Monaco, Consolas, 'Droid Sans Mono', monospace;
+  font-size: 12px;
+}
+
+.lgbMesaZone {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.lgbMesaTitle {
+  font-weight: 700;
+  color: #d1d5db;
+  margin-right: 2px;
+}
+
+.lgbMesaEmpty {
+  color: #9ca3af;
+  font-style: italic;
+}
+
+.lgbMesaChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #111827;
+  cursor: pointer;
+}
+
+.lgbMesaChip.is-modified {
+  background: #fb923c;
+}
+
+.lgbMesaChip.is-staged {
+  background: #4ade80;
+}
+
+.lgbMesaChip.is-conflicto {
+  background: #f87171;
+  border: 2px dashed #111827;
+}
+
+.lgbMesaChip.is-stash {
+  background: #c084fc;
+  cursor: default;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .transitionAll,
   .transitionAllSlow,
@@ -1234,6 +1301,11 @@ body.incrustado .embedVisCanvas svg {
 #prompt span.promptSign {
   position: absolute;
   bottom: 0px;
+  white-space: nowrap;
+}
+
+#prompt p.command {
+  margin-left: var(--prompt-offset, 20px);
 }
 
 #prompt span.commandCursor {
