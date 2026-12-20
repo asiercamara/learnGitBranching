@@ -215,7 +215,8 @@ class VisBranch extends VisBase {
   }
 
   getArrowTransform() {
-    if (this.get('flip') === 1) {
+    var effFlip = (this.getTextPosition().x < this.getCommitPosition().x) ? -1 : 1;
+    if (effFlip === 1) {
       return 't-2,-20R-35';
     } else {
       return 't2,20R-35';
@@ -290,31 +291,72 @@ class VisBranch extends VisBase {
     var pos = this.getCommitPosition();
     var f = this.get('flip');
     var baseX = pos.x + f * this.get('offsetX');
+    var myPos = Math.max(0, this.getBranchStackIndex());
+    var baseY = pos.y + myPos * GRAPHICS.multiBranchY + this.get('offsetY');
 
-    // Keep wide branch labels (up to 30 chars) clear of the commit circle.
-    if (this.get('text') && this.get('text').node) {
+    var paper = this.gitVisuals && this.gitVisuals.paper;
+    var hasTextNode = Boolean(this.get('text') && this.get('text').node);
+    if (hasTextNode) {
       var textSize = this.getTextSize();
       var halfBox = textSize.w * 0.5 + this.get('hPad');
+      var halfH = textSize.h * 0.5 + this.get('vPad');
       var minEdge = this.get('arrowOffsetFromCircleX') + this.get('arrowLength') + 10;
       if (f === 1) {
         baseX = Math.max(baseX, pos.x + minEdge + halfBox);
       } else {
         baseX = Math.min(baseX, pos.x - minEdge - halfBox);
       }
+
+      // Clamp label strictly inside its own half-pane (local vs origin).
+      if (paper && paper.width) {
+        var paneMinX = 4;
+        var paneMaxX = paper.width - 4;
+        if (this.gitEngine.hasOrigin()) {
+          paneMaxX = paper.width * 0.5 - 6;
+        } else if (this.gitEngine.isOrigin()) {
+          paneMinX = paper.width * 0.5 + 6;
+        }
+        // If flipped side overflows its pane, try the opposite side of the commit.
+        var overflows = (baseX - halfBox < paneMinX) || (baseX + halfBox > paneMaxX);
+        if (overflows) {
+          var altX = f === 1
+            ? (pos.x - minEdge - halfBox)
+            : (pos.x + minEdge + halfBox);
+          var altFits = (altX - halfBox >= paneMinX) && (altX + halfBox <= paneMaxX);
+          if (altFits) {
+            baseX = altX;
+            baseY = pos.y + myPos * GRAPHICS.multiBranchY + (f === 1 ? 33 : -33);
+          }
+        }
+        if (baseX - halfBox < paneMinX) {
+          baseX = paneMinX + halfBox;
+        }
+        if (baseX + halfBox > paneMaxX) {
+          baseX = paneMaxX - halfBox;
+        }
+      }
+
+      if (paper && paper.height) {
+        var minY = halfH + 4;
+        var maxY = paper.height - halfH - 4;
+        if (baseY < minY) {
+          baseY = minY;
+        }
+        if (baseY > maxY) {
+          baseY = maxY;
+        }
+      }
     }
 
-    // then order yourself accordingly. we use alphabetical sorting
-    // so everything is independent
-    var myPos = Math.max(0, this.getBranchStackIndex());
     return {
       x: baseX,
-      y: pos.y + myPos * GRAPHICS.multiBranchY + this.get('offsetY')
+      y: baseY
     };
   }
 
   getRectPosition() {
     var pos = this.getTextPosition();
-    var f = this.get('flip');
+    var f = (this.getTextPosition().x < this.getCommitPosition().x) ? -1 : 1;
 
     // first get text width and height
     var textSize = this.getTextSize();
@@ -335,7 +377,7 @@ class VisBranch extends VisBase {
     var toStringCoords = function(pos) {
       return String(Math.round(pos.x)) + ',' + String(Math.round(pos.y));
     };
-    var f = this.get('flip');
+    var f = (this.getTextPosition().x < this.getCommitPosition().x) ? -1 : 1;
 
     var arrowTip = offset2d(this.getCommitPosition(),
       f * this.get('arrowOffsetFromCircleX'),

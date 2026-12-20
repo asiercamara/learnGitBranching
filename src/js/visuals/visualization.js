@@ -102,6 +102,7 @@ class Visualization {
       paper: this.paper,
       noClick: this.options.noClick,
       isGoalVis: this.options.isGoalVis,
+      isOriginVis: this.options.isOriginVis,
       smallCanvas: this.options.smallCanvas,
       visualization: this
     });
@@ -137,12 +138,16 @@ class Visualization {
     }
 
     this.shown = false;
-    this.setTreeOpacity(0);
     // reflow needed. Opt-in clone levels start with clonePending set on the
-    // local engine and keep the local repo hidden until `git clone` reveals
+    // local engine and keep ONLY the local repo hidden until `git clone` reveals
     // it (see GitEngine#cloneFromOrigin); the origin visualization fades
     // itself in independently via its own paperInitialize, unaffected.
-    if (!this.gitEngine.clonePending) {
+    if (this.gitEngine.clonePending) {
+      if (this.paper && this.paper.canvas) {
+        $(this.paper.canvas).css('opacity', 0);
+      }
+    } else {
+      this.setTreeOpacity(0);
       process.nextTick(this.fadeTreeIn.bind(this));
     }
 
@@ -171,6 +176,7 @@ class Visualization {
         // never accept keyboard input or clicks
         noKeyboardInput: true,
         noClick: true,
+        isOriginVis: true,
         treeString: options.treeString
       }
     ));

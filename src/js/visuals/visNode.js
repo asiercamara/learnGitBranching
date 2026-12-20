@@ -16,17 +16,26 @@ function truncateFile(path) {
   return '\u2026' + path.slice(-(MAX_FILE_CHARS - 1));
 }
 
-function getChangedFileChipLayout(paths, nodePos, nodeRadius) {
+function getChangedFileChipLayout(paths, nodePos, nodeRadius, bounds) {
   var sorted = (paths || []).slice().sort();
   var totalHeight = sorted.length * FILE_CHIP_HEIGHT +
     Math.max(0, sorted.length - 1) * FILE_CHIP_GAP;
   return sorted.map(function(path, index) {
     var label = truncateFile(path);
     var width = label.length * FILE_CHIP_CHAR_WIDTH + FILE_CHIP_PAD * 2;
+    var x = nodePos.x - nodeRadius - FILE_CHIP_NODE_GAP - width;
+    if (bounds) {
+      if (x < bounds.minX) {
+        var rightX = nodePos.x + nodeRadius + FILE_CHIP_NODE_GAP;
+        x = (rightX + width <= bounds.maxX) ? rightX : Math.max(bounds.minX, bounds.maxX - width);
+      } else if (x + width > bounds.maxX) {
+        x = Math.max(bounds.minX, bounds.maxX - width);
+      }
+    }
     return {
       path: path,
       label: label,
-      x: nodePos.x - nodeRadius - FILE_CHIP_NODE_GAP - width,
+      x: x,
       y: nodePos.y - totalHeight / 2 +
         index * (FILE_CHIP_HEIGHT + FILE_CHIP_GAP),
       width: width,
@@ -475,10 +484,24 @@ class VisNode extends VisBase {
   }
 
   getChangedFileLayout() {
+    var bounds = null;
+    var paper = this.gitVisuals && this.gitVisuals.paper;
+    var engine = this.gitEngine || (this.gitVisuals && this.gitVisuals.gitEngine);
+    if (paper && paper.width && engine) {
+      var minX = 4;
+      var maxX = paper.width - 4;
+      if (engine.hasOrigin && engine.hasOrigin()) {
+        maxX = paper.width * 0.5 - 6;
+      } else if (engine.isOrigin && engine.isOrigin()) {
+        minX = paper.width * 0.5 + 6;
+      }
+      bounds = { minX: minX, maxX: maxX };
+    }
     return getChangedFileChipLayout(
       this.get('commit').get('changedFiles'),
       this.getScreenCoords(),
-      this.getRadius()
+      this.getRadius(),
+      bounds
     );
   }
 

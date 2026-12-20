@@ -402,9 +402,12 @@ GitEngine.prototype.instantiateFromTree = function(tree, options) {
 
   // Opt-in clone semantics (see constructor comment). A level flips this on
   // via its startTree or `sinClonar: true`; cloneFromOrigin() clears it once `git clone` runs.
+  // Never hide the goal visualization (it shows the already-cloned target state).
   var levelBlob = this.getLevelBlob ? this.getLevelBlob() : {};
-  this.clonePending = !!tree.clonePending ||
-    (!options.preserveOrigin && !this.localRepo && !!levelBlob.sinClonar);
+  var isGoalVis = Boolean(this.gitVisuals && this.gitVisuals.getIsGoalVis && this.gitVisuals.getIsGoalVis());
+  var isOriginVis = Boolean(this.gitVisuals && this.gitVisuals.options && this.gitVisuals.options.isOriginVis);
+  this.clonePending = (!!tree.clonePending && !isGoalVis && !isOriginVis) ||
+    (!options.preserveOrigin && !this.localRepo && !isGoalVis && !isOriginVis && !!levelBlob.sinClonar);
 
   this.gitVisuals.gitReady = false;
   this.branchCollection.each(function(branch) {
@@ -3524,11 +3527,20 @@ GitEngine.prototype.syncPromptSign = function() {
   if (typeof document === 'undefined' || !document.querySelector) {
     return;
   }
+  var promptEl = document.getElementById('prompt');
   var el = document.querySelector('#prompt .promptSign');
   if (!el) {
     return;
   }
   el.textContent = this.pendingOperation ? ('(' + this.getPromptState() + ') $') : '$';
+  if (promptEl) {
+    if (this.pendingOperation) {
+      var width = Math.ceil((el.getBoundingClientRect ? el.getBoundingClientRect().width : el.offsetWidth) || 0);
+      promptEl.style.setProperty('--prompt-offset', (width + 10) + 'px');
+    } else {
+      promptEl.style.removeProperty('--prompt-offset');
+    }
+  }
 };
 
 GitEngine.prototype.dispatchProcess = function(command, deferred) {
@@ -3551,6 +3563,9 @@ GitEngine.prototype.dispatchProcess = function(command, deferred) {
     // short circuit animation by just setting error and returning
     command.set('error', err);
     this.syncPromptSign();
+    if (this.gitVisuals && this.gitVisuals.visStagingArea) {
+      this.gitVisuals.visStagingArea.refresh();
+    }
     deferred.resolve();
     return;
   }
