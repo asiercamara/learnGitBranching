@@ -224,7 +224,7 @@ class VisBranch extends VisBase {
 
   getArrowTransform() {
     var ov = this.getLayoutOverride();
-    if (ov && (ov.arrowMode === 'vertical' || ov.arrowMode === 'none')) {
+    if (ov) {
       return '';
     }
     var effFlip = (this.getTextPosition().x < this.getCommitPosition().x) ? -1 : 1;
@@ -408,8 +408,24 @@ class VisBranch extends VisBase {
       return String(Math.round(pos.x)) + ',' + String(Math.round(pos.y));
     };
     if (ov && ov.arrowMode === 'none') {
-      var p = this.getCommitPosition();
-      return 'M' + toStringCoords(p) + ' z';
+      var cpNone = this.getCommitPosition();
+      var rNone = GRAPHICS.nodeRadius;
+      var nearX = Math.max(ov.rectX, Math.min(cpNone.x, ov.rectX + ov.w));
+      var nearY = Math.max(ov.rectY, Math.min(cpNone.y, ov.rectY + ov.h));
+      var dx = cpNone.x - nearX;
+      var dy = cpNone.y - nearY;
+      var dist = Math.hypot(dx, dy) || 1;
+      var ux = dx / dist;
+      var uy = dy / dist;
+      var px = -uy;
+      var py = ux;
+      var tipLen = Math.max(0, dist - (rNone - 2));
+      var tipNone = { x: nearX + ux * tipLen, y: nearY + uy * tipLen };
+      var baseL = { x: nearX - ux * 2 + px * 5, y: nearY - uy * 2 + py * 5 };
+      var baseR = { x: nearX - ux * 2 - px * 5, y: nearY - uy * 2 - py * 5 };
+      return 'M' + toStringCoords(tipNone) +
+        ' L' + toStringCoords(baseL) +
+        ' L' + toStringCoords(baseR) + ' z';
     }
     if (ov && ov.arrowMode === 'vertical') {
       var cp = this.getCommitPosition();
@@ -446,7 +462,7 @@ class VisBranch extends VisBase {
       -this.get('arrowEdgeHeight')
     );
 
-    var tailLength = 49;
+    var tailLength = ov ? 12 : 49;
     var arrowStartUp = offset2d(arrowInnerUp, f * tailLength, 0);
     var arrowStartLow = offset2d(arrowInnerLow, f * tailLength, 0);
 

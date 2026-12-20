@@ -44,7 +44,8 @@ function getMesaLabels() {
       working: 'Tu mesa',
       staging: 'En la próxima foto',
       stash: 'Cajón',
-      empty: 'vacía',
+      empty: 'sin cambios',
+      emptyStaging: 'nada todavía',
       stripStashPrefix: true,
     };
   }
@@ -54,6 +55,7 @@ function getMesaLabels() {
     staging: 'Staging Area',
     stash: 'Stash',
     empty: 'clean',
+    emptyStaging: 'clean',
     stripStashPrefix: false,
   };
 }
@@ -151,7 +153,7 @@ function syncEmbeddedMesaBar(gitEngine) {
     if (!zone.chips.length) {
       var emptyEl = document.createElement('span');
       emptyEl.className = 'lgbMesaEmpty';
-      emptyEl.textContent = labels.empty;
+      emptyEl.textContent = (zone.key === 'staging') ? labels.emptyStaging : labels.empty;
       zoneEl.appendChild(emptyEl);
     } else {
       zone.chips.forEach(function(chip) {
@@ -645,3 +647,4 @@ exports.MARGIN = MARGIN;
 exports.PANEL_WIDTH = PANEL_WIDTH;
 exports.getPanelModel = getPanelModel;
 exports.getPanelLayout = getPanelLayout;
+exports.getMesaLabels = getMesaLabels;
