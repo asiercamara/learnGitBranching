@@ -89,6 +89,103 @@ const CREATE_BRANCH_FLAGS = new Set([
   '-B',
 ]);
 
+// Flags whose value follows immediately, so clicking their pill appends a space.
+const FLAGS_TAKING_VALUE = new Set([
+  '-m',
+  '--message',
+  '-c',
+  '--create',
+  '-C',
+  '--force-create',
+  '-b',
+  '-B',
+  '-d',
+  '-D',
+  '--delete',
+  '-u',
+  '--set-upstream-to',
+  '--onto',
+  '--contains',
+  '--staged',
+  '-S',
+]);
+
+function flagTakesValue(cmd, flag) {
+  if (cmd === 'switch' && (flag === '-d' || flag === '--detach')) return true;
+  if (cmd === 'push' && (flag === '-d' || flag === '--delete')) return true;
+  if (cmd === 'tag' && (flag === '-d' || flag === '--delete')) return true;
+  return FLAGS_TAKING_VALUE.has(flag);
+}
+
+function getDisplayFlags(cmd, optionMap, optionSpecs) {
+  const gitSpecs = optionSpecs && optionSpecs.git && optionSpecs.git[cmd];
+  if (Array.isArray(gitSpecs) && gitSpecs.length) {
+    return gitSpecs
+      .map(spec => {
+        const names = (spec.names || []).filter(n => !INTERNAL_FLAGS.has(n));
+        if (!names.length) return null;
+        // Prefer the longest (most readable) alias, e.g. `--amend` or `--message`.
+        return names.reduce((best, curr) => (curr.length > best.length ? curr : best), names[0]);
+      })
+      .filter(Boolean)
+      .sort((a, b) => {
+        const aLong = a.startsWith('--') ? 0 : 1;
+        const bLong = b.startsWith('--') ? 0 : 1;
+        if (aLong !== bLong) return aLong - bLong;
+        return a.localeCompare(b);
+      });
+  }
+  return getFlagCandidates(cmd, optionMap);
+}
+
+function getCommandForSyntaxBar(lastCommand, optionMap, optionSpecs) {
+  if (!lastCommand || !lastCommand.trim()) return null;
+  const trimmed = lastCommand.trim();
+  const match = /^git +([a-zA-Z0-9-]+)(?:\s|$)/.exec(trimmed);
+  if (!match) return null;
+
+  const cmd = match[1];
+  const gitOptions = optionMap && optionMap.git ? optionMap.git : {};
+  const isKnown = Object.prototype.hasOwnProperty.call(gitOptions, cmd) ||
+    Object.prototype.hasOwnProperty.call(SYNTAX_HINTS, cmd);
+  if (!isKnown) return null;
+
+  const parsed = parseGitSubcommand(lastCommand, optionMap);
+  const tokens = parsed ? parsed.tokens : [];
+  const usedFlags = tokens.filter(t => t.startsWith('-'));
+  const allFlags = getFlagCandidates(cmd, optionMap);
+  const displayFlags = getDisplayFlags(cmd, optionMap, optionSpecs);
+
+  return {
+    cmd,
+    fullName: 'git ' + cmd,
+    syntax: SYNTAX_HINTS[cmd] || '',
+    flags: allFlags,
+    displayFlags,
+    usedFlags,
+    prevToken: parsed ? parsed.prevToken : '',
+    activeFlagHint: parsed && FLAG_VALUE_HINTS[cmd] && FLAG_VALUE_HINTS[cmd][parsed.prevToken]
+      ? FLAG_VALUE_HINTS[cmd][parsed.prevToken]
+      : '',
+  };
+}
+
+function appendFlagToCommand(value, cmd, flag) {
+  const parts = (value || '').split(';');
+  const lastRaw = parts[parts.length - 1];
+  const prefix = parts.length > 1 ? parts.slice(0, -1).join(';') + ';' : '';
+  const leadingSpace = /^\s/.exec(lastRaw);
+  const lead = leadingSpace ? leadingSpace[0] : '';
+  const last = lastRaw.replace(/^\s+/, '').replace(/\s\s+/g, ' ');
+  const tokens = last.trim() ? last.trim().split(/\s+/) : [];
+  if (tokens.includes(flag)) {
+    return value;
+  }
+  const suffix = flagTakesValue(cmd, flag) ? ' ' : '';
+  const separator = /\s$/.test(last) ? '' : ' ';
+  return prefix + lead + last + separator + flag + suffix;
+}
+
 function unique(items) {
   const seen = new Set();
   const out = [];
@@ -317,4 +414,9 @@ module.exports = {
   FLAG_VALUE_HINTS,
   getCompletionData,
   parseGitSubcommand,
+  getFlagCandidates,
+  isCommandDisabled,
+  getCommandForSyntaxBar,
+  appendFlagToCommand,
+  flagTakesValue,
 };

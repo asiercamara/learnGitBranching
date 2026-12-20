@@ -299,6 +299,10 @@ class CommandPromptView {
 
   _updateShadowHint(currentValue, lastCommand) {
     this.shadowEl.innerHTML = '';
+    Main.getEvents().trigger('commandPrompt_change', {
+      value: currentValue || '',
+      lastCommand: lastCommand || '',
+    });
     if (!lastCommand.length) return;
 
     const data = this._getCompletion(lastCommand);

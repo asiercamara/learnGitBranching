@@ -383,6 +383,7 @@ function CommandUI() {
   var Collections = require('../models/collections');
   var CommandViews = require('../views/commandViews');
   var CommandHistoryView = require('../react_views/CommandHistoryView.jsx');
+  var CommandSyntaxBar = require('../react_views/CommandSyntaxBar.jsx');
   var MainHelperBarView = require('../react_views/MainHelperBarView.jsx');
 
   this.commandCollection = new Collections.CommandCollection();
@@ -397,6 +398,10 @@ function CommandUI() {
   ReactDOM.render(
     React.createElement(MainHelperBarView),
     document.getElementById('helperBarMount')
+  );
+  ReactDOM.render(
+    React.createElement(CommandSyntaxBar),
+    document.getElementById('commandSyntaxBarMount')
   );
   ReactDOM.render(
     React.createElement(

@@ -100,4 +100,24 @@ describe('autocomplete helper', function() {
     expect(complete('git reset main~').matches).toEqual([]);
     expect(complete('git show HEAD^2').shadowRemainder).toBe('');
   });
+
+  it('builds syntax bar metadata and appends flags safely', function() {
+    var optionSpecs = Commands.commands.getOptionSpecs();
+    var commitInfo = autocomplete.getCommandForSyntaxBar('git commit --amend', optionMap, optionSpecs);
+    expect(commitInfo.fullName).toBe('git commit');
+    expect(commitInfo.displayFlags).toEqual(['--all', '--amend', '--message']);
+    expect(commitInfo.usedFlags).toEqual(['--amend']);
+
+    var messageInfo = autocomplete.getCommandForSyntaxBar('git commit -m ', optionMap);
+    expect(messageInfo.activeFlagHint).toBe('"mensaje"');
+
+    expect(autocomplete.appendFlagToCommand('git commit', 'commit', '--amend'))
+      .toBe('git commit --amend');
+    expect(autocomplete.appendFlagToCommand('git commit ', 'commit', '--message'))
+      .toBe('git commit --message ');
+    expect(autocomplete.appendFlagToCommand('git commit --amend', 'commit', '--amend'))
+      .toBe('git commit --amend');
+    expect(autocomplete.appendFlagToCommand('git switch main; git commit', 'commit', '-a'))
+      .toBe('git switch main; git commit -a');
+  });
 });
