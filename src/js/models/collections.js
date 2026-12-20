@@ -216,9 +216,10 @@ class CommandBuffer {
   }
 
   setTimeout() {
+    var delay = require('../util/embed').getAnimationTime(TIME.betweenCommandsDelay);
     this.timeout = setTimeout(function() {
         this.sipFromBuffer();
-    }.bind(this), TIME.betweenCommandsDelay);
+    }.bind(this), delay);
   }
 
   popAndProcess() {
@@ -241,6 +242,9 @@ class CommandBuffer {
 
     var deferred = createDeferred();
     deferred.promise.then(function() {
+      if (typeof command._onEmbeddedDone === 'function') {
+        command._onEmbeddedDone(command);
+      }
       this.setTimeout();
     }.bind(this));
 

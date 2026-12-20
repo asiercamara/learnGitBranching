@@ -47,11 +47,12 @@
         <div class="toolbar box vertical center">
           <div class="controls box horizontal justify">
             <div class="box flex1">
-              <div
-                class="close"
+              <button
+                type="button"
+                class="close noStyle"
                 aria-label="<%- closeWindowText %>"
                 data-tooltip="<%- closeWindowText %>">
-              </div>
+              </button>
             </div>
             <div class="box flex1">
               <div class="minimize">
@@ -87,11 +88,12 @@
         <div class="toolbar box vertical center">
           <div class="controls box horizontal justify">
             <div class="box flex1">
-              <div
-                class="close"
+              <button
+                type="button"
+                class="close noStyle"
                 aria-label="<%- closeWindowText %>"
                 data-tooltip="<%- closeWindowText %>">
-              </div>
+              </button>
             </div>
             <div class="box flex1">
               <div class="minimize">
@@ -475,7 +477,7 @@
           </div>
 
         <div id="terminal" class="box flex1 horizontal startAlign">
-          <div id="commandDisplay" class="box vertical flex1">
+          <div id="commandDisplay" class="box vertical flex1" role="log" aria-live="polite" aria-relevant="additions">
           </div>
         </div>
 
@@ -493,19 +495,39 @@
             autocorrect="off"
             autocapitalize="off"
             spellcheck="false"
+            aria-label="Escribe un comando"
             id="commandTextField"></textarea>
         </div>
 
       </div>
     </div>
 
-    <div id="mainVisSpace" class="box flex2 horizontal transitionAll visBackgroundColor">
-      <span class="modeText transitionOpacity gitMode">
-        Git
-      </span>
-      <span class="modeText transitionOpacity hgMode">
-        Hg
-      </span>
+    <div id="visStack" class="box flex2 vertical">
+      <section id="mainVisPanel" class="visPanel box vertical flex1">
+        <div id="mainVisHeader" class="visPanelHeader">
+          <span class="visLabelLocal">Tu proyecto</span>
+          <span class="visLabelOrigin">Copia del equipo</span>
+        </div>
+        <div id="mainVisSpace" class="box flex1 horizontal transitionAll visBackgroundColor">
+          <span class="modeText transitionOpacity gitMode">
+            Git
+          </span>
+          <span class="modeText transitionOpacity hgMode">
+            Hg
+          </span>
+          <div id="mainVisCanvas" class="embedVisCanvas"></div>
+        </div>
+      </section>
+
+      <section id="goalEmbedPanel" class="visPanel box vertical flex1" style="display: none;">
+        <div id="goalEmbedHeader" class="visPanelHeader">
+          <span class="visLabelLocal">Así tiene que quedar</span>
+          <span class="visLabelOrigin">Copia del equipo</span>
+        </div>
+        <div id="goalEmbedSpace" class="box flex1 horizontal">
+          <div id="goalEmbedCanvas" class="embedVisCanvas"></div>
+        </div>
+      </section>
     </div>
 
     <!-- If you drag the goal window to the right side of the screen, this gets shown and causes

@@ -5,6 +5,7 @@ var ReactDOM = require('react-dom');
 var util = require('../util');
 var Main = require('../app');
 var intl = require('../intl');
+var embed = require('../util/embed');
 var log = require('../log');
 
 var Errors = require('../util/errors');
@@ -14,6 +15,7 @@ var GlobalStateStore = require('../stores/GlobalStateStore');
 var LevelActions = require('../actions/LevelActions');
 var LevelStore = require('../stores/LevelStore');
 var Visualization = require('../visuals/visualization').Visualization;
+var ParseWaterfall = require('../level/parseWaterfall').ParseWaterfall;
 var DisabledMap = require('../level/disabledMap').DisabledMap;
 var GitShim = require('../git/gitShim').GitShim;
 var Commands = require('../commands');
@@ -58,10 +60,38 @@ class Level extends Sandbox {
     this.on('minimizeCanvas', this.minimizeGoal, this);
     this.on('resizeCanvas', this.resizeGoal, this);
 
+    if (embed.isEmbedded()) {
+      embed.setPracticaId(this.level.id || this.level._practicaId || null);
+      embed.syncOriginHeader('mainVisPanel', embed.treeHasOrigin(this.level.startTree));
+      this.initEmbeddedGoalVisualization();
+    }
+
     this.startOffCommand();
 
     this.handleOpen(options.deferred);
     LevelActions.setIsSolvingLevel(true);
+  }
+
+  initEmbeddedGoalVisualization() {
+    var goalPanel = document.getElementById('goalEmbedPanel');
+    var goalEl = document.getElementById('goalEmbedCanvas');
+    if (!goalPanel || !goalEl) {
+      return;
+    }
+    goalPanel.style.display = '';
+    embed.syncOriginHeader('goalEmbedPanel', embed.treeHasOrigin(this.level.goalTreeString));
+    goalEl.innerHTML = '';
+    this.isGoalExpanded = true;
+    this.goalVis = new Visualization({
+      el: goalEl,
+      containerElement: goalEl,
+      treeString: this.level.goalTreeString,
+      noKeyboardInput: true,
+      smallCanvas: true,
+      isGoalVis: true,
+      levelBlob: this.level,
+      noClick: true
+    });
   }
 
   getIsGoalExpanded() {
@@ -71,6 +101,28 @@ class Level extends Sandbox {
   handleOpen(deferred) {
     LevelActions.setIsSolvingLevel(true);
     deferred = deferred || createDeferred();
+
+    if (embed.isEmbedded()) {
+      var self = this;
+      var readyPromises = [
+        new Promise(function(resolve) {
+          self.mainVis.customEvents.on('gitEngineReady', resolve);
+        })
+      ];
+      if (this.goalVis) {
+        readyPromises.push(new Promise(function(resolve) {
+          self.goalVis.customEvents.on('gitEngineReady', resolve);
+        }));
+      }
+      Promise.all(readyPromises).then(function() {
+        embed.postToParent({
+          tipo: 'lgb:listo',
+          id: self.level.id || self.level._practicaId || null
+        });
+        deferred.resolve();
+      });
+      return;
+    }
 
     // if there is a multiview in the beginning, open that
     // and let it resolve our deferred
@@ -183,6 +235,9 @@ class Level extends Sandbox {
   }
 
   startOffCommand() {
+    if (embed.isEmbedded()) {
+      return;
+    }
     var method = this.options.command.get('method');
     if (GlobalStateStore.getShouldDisableLevelInstructions()) {
       Main.getEventBaton().trigger(
@@ -201,10 +256,18 @@ class Level extends Sandbox {
   }
 
   initVisualization(options) {
-    this.mainVis = new Visualization({
-      el: options.el || this.getDefaultVisEl(),
-      treeString: options.level.startTree
-    });
+    var embedded = embed.isEmbedded();
+    var el = options.el || this.getDefaultVisEl();
+    var visOptions = {
+      el: el,
+      treeString: options.level.startTree,
+      levelBlob: options.level
+    };
+    if (embedded && !options.el) {
+      visOptions.containerElement = el;
+      visOptions.smallCanvas = true;
+    }
+    this.mainVis = new Visualization(visOptions);
   }
 
   initGoalVisualization() {
@@ -345,6 +408,10 @@ class Level extends Sandbox {
   }
 
   showGoal(command, defer) {
+    if (embed.isEmbedded()) {
+      if (command) { command.finishWith(defer); }
+      return;
+    }
     this.isGoalExpanded = true;
     this.trigger('goalToggled');
     this.showSideVis(command, defer, this.goalCanvasHolder, this.initGoalVisualization);
@@ -369,6 +436,10 @@ class Level extends Sandbox {
   }
 
   hideGoal(command, defer) {
+    if (embed.isEmbedded()) {
+      if (command) { command.finishWith(defer); }
+      return;
+    }
     this.isGoalExpanded = false;
     this.trigger('goalToggled');
     this.hideSideVis(command, defer, this.goalCanvasHolder);
@@ -401,6 +472,11 @@ class Level extends Sandbox {
       this.getInstantCommands()
     );
 
+    // Build a waterfall without DisabledMap so `curso:equipo` can run helper
+    // commands like `git fakeTeamwork` and `git mergeMR`.
+    this._teamParseWaterfall = new ParseWaterfall();
+    this._teamParseWaterfall.addFirst('parseWaterfall', parse);
+
     // if we want to disable certain commands...
     if (options.level.disabledMap) {
       // disable these other commands
@@ -410,6 +486,17 @@ class Level extends Sandbox {
           disabledMap: options.level.disabledMap
         }).getInstantCommands()
       );
+    }
+
+    if (embed.isEmbedded()) {
+      var blockedHandler = function() {
+        throw new Errors.CommandResult({
+          msg: 'Esa orden no está disponible en esta práctica.'
+        });
+      };
+      this.parseWaterfall.addFirst('instantWaterfall', [
+        [/^(levels|level|sandbox|build\s+level|import(\s+level|\s+tree|LevelNow|TreeNow)?|export(\s+tree)?|exit\s+level)(\s|$)/i, blockedHandler]
+      ]);
     }
   }
 
@@ -440,6 +527,9 @@ class Level extends Sandbox {
   }
 
   afterCommandCB(command) {
+    if (command.get('isTeam') || command.get('silent')) {
+      return;
+    }
     // only count/record a command if it actually changed the tree -- a
     // command that "counts" by name (e.g. an interactive rebase) but was
     // cancelled or was a no-op reorder must not push a real undo entry,
@@ -451,6 +541,33 @@ class Level extends Sandbox {
       treeAfter: this.mainVis.gitEngine.exportTreeString(),
       rawStr: command.get('rawStr'),
       counts: this.doesCommandCountTowardsTotal(command)
+    });
+  }
+
+  resetSilent() {
+    this.gitCommandsIssued = [];
+    this.isShowingSolution = false;
+    this.wasResetAfterSolved = false;
+    this.solved = false;
+    super.resetSilent();
+  }
+
+  undoSilent() {
+    if (undoBookkeeping.shouldPopIssuedCommand(this.undoStack)) {
+      this.gitCommandsIssued.pop();
+    }
+    super.undoSilent();
+  }
+
+  runTeamCommand(orden) {
+    var text = String(orden || '').trim();
+    if (!text) {
+      return;
+    }
+    this.commandSubmitted(text, {
+      silent: true,
+      isTeam: true,
+      parseWaterfall: this._teamParseWaterfall
     });
   }
 
@@ -471,6 +588,10 @@ class Level extends Sandbox {
   }
 
   afterCommandDefer(defer, command) {
+    if (command.get('silent')) {
+      defer.resolve();
+      return;
+    }
     if (this.solved) {
       command.addWarning(intl.str('already-solved'));
       defer.resolve();
@@ -520,22 +641,25 @@ class Level extends Sandbox {
       }
       log.levelSolved(this.getEnglishName());
       if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
-        window.parent.postMessage(
-          { tipo: 'lgb:resuelto', id: this.level.id || null },
-          window.location.origin
-        );
+        embed.postToParent({
+          tipo: 'lgb:resuelto',
+          id: this.level.id || this.level._practicaId || null
+        });
       }
     }
-    this.hideGoal();
+    var embedded = embed.isEmbedded();
+    if (!embedded) {
+      this.hideGoal();
+    }
 
-    var nextLevel = isCustomLevel ? null : LevelStore.getNextLevel(this.level.id);
+    var nextLevel = (isCustomLevel || embedded) ? null : LevelStore.getNextLevel(this.level.id);
     var numCommands = this.gitCommandsIssued.length;
     var best = this.getNumSolutionCommands();
     var levelName = intl.getName(this.level) || this.getEnglishName();
 
-    var skipFinishDialog = this.testOption('noFinishDialog') ||
+    var skipFinishDialog = embedded || this.testOption('noFinishDialog') ||
       this.wasResetAfterSolved;
-    var skipFinishAnimation = this.wasResetAfterSolved;
+    var skipFinishAnimation = embedded || this.wasResetAfterSolved;
 
     if (!skipFinishAnimation) {
       GlobalStateActions.levelSolved();
@@ -566,10 +690,12 @@ class Level extends Sandbox {
     var finishAnimationChain = null;
     if (skipFinishAnimation) {
       finishAnimationChain = Promise.resolve();
-      Main.getEventBaton().trigger(
-        'commandSubmitted',
-        'echo "level solved! type in \'levels\' to access the next level"'
-      );
+      if (!embedded) {
+        Main.getEventBaton().trigger(
+          'commandSubmitted',
+          'echo "level solved! type in \'levels\' to access the next level"'
+        );
+      }
     } else {
       GlobalStateActions.changeIsAnimating(true);
       finishAnimationChain = this.mainVis.gitVisuals.finishAnimation(speed);
@@ -651,6 +777,13 @@ class Level extends Sandbox {
     );
 
     this.hideGoal();
+    if (embed.isEmbedded() && this.goalVis) {
+      this.goalVis.die();
+      var goalPanel = document.getElementById('goalEmbedPanel');
+      if (goalPanel) {
+        goalPanel.style.display = 'none';
+      }
+    }
     this.mainVis.die();
     this.releaseControl();
 

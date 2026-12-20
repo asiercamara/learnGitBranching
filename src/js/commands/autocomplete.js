@@ -18,27 +18,44 @@ function isFlagExcluded(cmd, flag) {
   return Boolean(unsupported && unsupported.has(flag));
 }
 
+const BRANCH_COMMANDS = new Set([
+  'branch',
+  'switch',
+  'checkout',
+  'merge',
+  'rebase',
+]);
+
+function isCommandHiddenByLevel(fullCmd, level) {
+  if (!level || !level.sinRamas) {
+    return false;
+  }
+  const match = /^git\s+([\w-]+)/.exec(String(fullCmd || '').trim());
+  return Boolean(match && BRANCH_COMMANDS.has(match[1]));
+}
+
 // Shown in #shadow after `git <cmd> ` (never inserted on Tab or Enter).
 const SYNTAX_HINTS = {
   commit: '[-a] [-m "mensaje"] [--amend]',
   'cherry-pick': '<commit>...',
   branch: '<nombre> | -d <rama> | -m <actual> <nueva>',
-  switch: '[-c <nueva-rama>] [-d] <rama | commit>',
+  switch: '[-c <nueva-rama>] [--no-track] [-d] <rama | commit>',
   checkout: '[-b <nueva-rama>] <rama | commit>',
-  merge: '[--no-ff | --squash] <rama>',
+  merge: '[--ff-only | --no-ff | --squash] <rama>',
   rebase: '[-i] [--onto <nueva-base>] <base> [<rama>]',
   reset: '[--hard] <commit | ref>',
-  revert: '<commit>...',
-  tag: '<nombre> [<commit>] | -d <tag>',
+  revert: '[-m 1] <commit>...',
+  tag: '[-a] [-m "mensaje"] <nombre> [<commit>] | -d <tag>',
   describe: '<commit | ref>',
   show: '<commit | ref>',
-  log: '<commit | ref>',
+  log: '[--oneline] [--graph] [--all] [<commit | ref>]',
   'rev-list': '<commit | ref>',
   add: '<archivo> | -A | -u',
-  restore: '[--staged] <archivo>',
-  fetch: '[origin] [<origen>:<destino>]',
-  pull: '[--rebase] [origin] [<origen>:<destino>]',
-  push: '[--force] [origin] [<origen>:<destino>]',
+  restore: '[--staged] <archivo | .>',
+  fetch: '[-p] [origin] [<origen>:<destino>]',
+  pull: '[--ff-only | --no-rebase | --rebase] [origin] [<origen>:<destino>]',
+  push: '[-u] [--force-with-lease | --force] [--tags] [origin] [<origen>:<destino>]',
+  clone: '[<url>]',
   mergeMR: '[--delete-after-merge] <origen> <destino>',
   fakeTeamwork: '[rama] [cantidad]',
   remote: '[-v]',
@@ -78,17 +95,27 @@ const FLAG_VALUE_HINTS = {
   tag: {
     '-d': '<tag>',
     '--delete': '<tag>',
+    '-a': '<tag>',
+    '--annotate': '<tag>',
+    '-m': '"mensaje"',
+    '--message': '"mensaje"',
+  },
+  revert: {
+    '-m': '1 <commit>',
+    '--mainline': '1 <commit>',
   },
   rebase: {
     '--onto': '<nueva-base> <desde> [<rama>]',
   },
   restore: {
-    '--staged': '<archivo>',
-    '-S': '<archivo>',
+    '--staged': '<archivo | .>',
+    '-S': '<archivo | .>',
   },
   push: {
     '-d': 'origin <rama>',
     '--delete': 'origin <rama>',
+    '-u': 'origin <rama>',
+    '--set-upstream': 'origin <rama>',
   },
 };
 
@@ -397,13 +424,14 @@ function getSyntaxHint(parsed) {
 }
 
 function getCompletionData(lastCommand, deps) {
-  const { allCommandsSorted, optionMap, disabledMap, context } = deps;
+  const { allCommandsSorted, optionMap, disabledMap, context, level } = deps;
   if (!lastCommand || !lastCommand.length) {
     return { kind: 'none', matches: [], replacePrefix: '', shadowRemainder: '' };
   }
 
   const parsed = parseGitSubcommand(lastCommand, optionMap);
-  if (parsed && !isCommandDisabled('git ' + parsed.cmd, disabledMap)) {
+  if (parsed && !isCommandDisabled('git ' + parsed.cmd, disabledMap) &&
+      !isCommandHiddenByLevel('git ' + parsed.cmd, level)) {
     const { currentToken, trailingSpace, replacePrefix } = parsed;
 
     // Relative refs (main~, HEAD^2) should not be fought by autocomplete.
@@ -453,6 +481,7 @@ function getCompletionData(lastCommand, deps) {
 
   const matches = allCommandsSorted
     .filter(c => !isCommandDisabled(c, disabledMap))
+    .filter(c => !isCommandHiddenByLevel(c, level))
     .filter(c => c.startsWith(lastCommand));
 
   return {
@@ -464,12 +493,14 @@ function getCompletionData(lastCommand, deps) {
 }
 
 module.exports = {
+  BRANCH_COMMANDS,
   SYNTAX_HINTS,
   FLAG_VALUE_HINTS,
   getCompletionData,
   parseGitSubcommand,
   getFlagCandidates,
   isCommandDisabled,
+  isCommandHiddenByLevel,
   getCommandForSyntaxBar,
   appendFlagToCommand,
   flagTakesValue,

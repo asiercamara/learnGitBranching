@@ -6,6 +6,7 @@ var ReactDOM = require('react-dom');
 
 var util = require('../util');
 var intl = require('../intl');
+var embed = require('../util/embed');
 var appLoading = require('../util/appLoading');
 var LocaleStore = require('../stores/LocaleStore');
 var LocaleActions = require('../actions/LocaleActions');
@@ -77,26 +78,78 @@ var init = function() {
   var EventBaton = require('../util/eventBaton').EventBaton;
   var LevelDropdownView = require('../views/levelDropdownView').LevelDropdownView;
 
+  var embedded = embed.isEmbedded();
+  if (embedded && document.body) {
+    document.body.classList.add('incrustado');
+  }
+
   eventBaton = new EventBaton();
   commandUI = new CommandUI();
   sandbox = new Sandbox();
-  levelDropdown = new LevelDropdownView({
-    wait: true
-  });
+  if (!embedded) {
+    levelDropdown = new LevelDropdownView({
+      wait: true
+    });
+  }
 
   LocaleStore.subscribe(intlRefresh);
   intlRefresh();
   events.on('vcsModeChange', vcsModeRefresh);
 
   initRootEvents(eventBaton);
+  if (embedded) {
+    initEmbeddedBridge(sandbox);
+  }
   initDemo(sandbox);
   // unfortunate global export for casper tests
   window.LocaleStore = LocaleStore;
   window.LocaleActions = LocaleActions;
   window.intl = intl;
 
-  $(window).on('beforeunload', function(e) {
-    return GlobalStateStore.getIsSolvingLevel() ? 'you have a level in progress' : null;
+  if (!embedded) {
+    $(window).on('beforeunload', function(e) {
+      return GlobalStateStore.getIsSolvingLevel() ? 'you have a level in progress' : null;
+    });
+  }
+};
+
+var initEmbeddedBridge = function(sandbox) {
+  window.addEventListener('message', function(event) {
+    if (!embed.isValidParentEvent(event)) {
+      return;
+    }
+    var data = event.data;
+    var active = sandbox && sandbox.currentLevel ? sandbox.currentLevel : sandbox;
+    switch (data.tipo) {
+      case 'curso:reiniciar':
+        if (active && typeof active.resetSilent === 'function') {
+          active.resetSilent();
+        }
+        events.trigger('commandBox_setText', '');
+        break;
+      case 'curso:deshacer':
+        if (active && typeof active.undoSilent === 'function') {
+          active.undoSilent();
+        }
+        break;
+      case 'curso:escribir':
+        events.trigger('commandBox_setText', String(data.texto || ''));
+        util.focusWithoutScrolling(document.getElementById('commandTextField'));
+        break;
+      case 'curso:equipo':
+        if (active && typeof active.runTeamCommand === 'function') {
+          active.runTeamCommand(data.orden);
+        } else if (sandbox && typeof sandbox.commandSubmitted === 'function') {
+          sandbox.commandSubmitted(String(data.orden || ''), { silent: true, isTeam: true });
+        }
+        break;
+    }
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && !embed.isDialogOpen()) {
+      embed.postToParent({ tipo: 'lgb:salir' });
+    }
   });
 };
 
@@ -270,7 +323,17 @@ var initDemo = function(sandbox) {
     ];
   } else if (params.practica) {
     var practicaId = String(params.practica);
-    var showPracticaError = function(id) {
+    var embeddedPractica = embed.isEmbedded();
+    embed.setPracticaId(practicaId);
+    var showPracticaError = function(id, motivo) {
+      if (embeddedPractica) {
+        embed.postToParent({
+          tipo: 'lgb:error',
+          id: id,
+          motivo: motivo || intl.str('practica-load-failed', { id: id })
+        });
+        return;
+      }
       var MultiView = require('../views/multiView').MultiView;
       new MultiView({
         childViews: [{
@@ -287,12 +350,12 @@ var initDemo = function(sandbox) {
     if (!/^[a-z0-9_-]+$/i.test(practicaId)) {
       console.warn('practica inválida:', practicaId);
       whenEngineReady.then(function() {
-        showPracticaError(practicaId);
+        showPracticaError(practicaId, 'Identificador de práctica no válido: ' + practicaId);
       });
     } else {
       var whenPracticaLoaded = fetch(
-        '/practicas/' + practicaId + '.json',
-        { credentials: 'same-origin' }
+        '../practicas/' + practicaId + '.json',
+        { credentials: 'same-origin', cache: 'no-cache' }
       ).then(function(response) {
         if (!response.ok) {
           throw new Error('HTTP ' + response.status);
@@ -307,17 +370,25 @@ var initDemo = function(sandbox) {
           parsed.id = practicaId;
         }
         parsed._practicaId = practicaId;
+        embed.setPracticaId(parsed.id);
         return JSON.stringify(parsed);
       });
       Promise.all([whenEngineReady, whenPracticaLoaded]).then(function(results) {
-        eventBaton.trigger(
-          'commandSubmitted',
-          'importLevelNow ' + escape(results[1]) + '; clear; show goal;'
-        );
+        if (embeddedPractica) {
+          sandbox.commandSubmitted(
+            'importLevelNow ' + escape(results[1]),
+            { silent: true }
+          );
+        } else {
+          eventBaton.trigger(
+            'commandSubmitted',
+            'importLevelNow ' + escape(results[1]) + '; clear; show goal;'
+          );
+        }
       }).catch(function(err) {
         console.warn('No se pudo cargar la práctica:', practicaId, err);
         whenEngineReady.then(function() {
-          showPracticaError(practicaId);
+          showPracticaError(practicaId, String(err && err.message ? err.message : err));
         });
       });
     }
