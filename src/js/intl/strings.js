@@ -4553,6 +4553,7 @@ exports.strings = {
   "command-description-commit": {
     "__desc__": "Description shown in the help dialog for the git commit command",
     "en_US": "Record changes to the repository",
+    "es_ES": "Guardar cambios en el repositorio",
     "hi_IN": "Repository में changes record करें",
     "bn_BD": "repository-তে পরিবর্তন রেকর্ড করো",
     "fr_FR": "Enregistrer les modifications dans le dépôt",
@@ -4565,6 +4566,7 @@ exports.strings = {
   "command-description-cherrypick": {
     "__desc__": "Description shown in the help dialog for the git cherrypick command",
     "en_US": "Apply changes from existing commits",
+    "es_ES": "Aplicar cambios de commits existentes",
     "hi_IN": "मौजूदा commits के changes apply करें",
     "bn_BD": "বিদ্যমান commit থেকে পরিবর্তন প্রয়োগ করো",
     "fr_FR": "Appliquer les modifications de commits existants",
@@ -4577,6 +4579,7 @@ exports.strings = {
   "command-description-gc": {
     "__desc__": "Description shown in the help dialog for the git gc command",
     "en_US": "Cleanup unnecessary files and optimize the repository",
+    "es_ES": "Limpiar archivos innecesarios y optimizar el repositorio",
     "hi_IN": "बेकार files साफ़ करें और repository को optimize करें",
     "bn_BD": "অপ্রয়োজনীয় ফাইল পরিষ্কার করে repository অপ্টিমাইজ করো",
     "fr_FR": "Nettoyer les fichiers inutiles et optimiser le dépôt",
@@ -4589,6 +4592,7 @@ exports.strings = {
   "command-description-pull": {
     "__desc__": "Description shown in the help dialog for the git pull command",
     "en_US": "Fetch from and integrate with another repository or branch",
+    "es_ES": "Traer e integrar cambios desde otro repositorio o rama",
     "hi_IN": "दूसरी repository या branch से fetch करके उसे integrate करें",
     "bn_BD": "অন্য repository বা branch থেকে fetch করে একীভূত করো",
     "fr_FR": "Récupérer et intégrer les modifications d'un autre dépôt ou d'une branche",
@@ -4601,6 +4605,7 @@ exports.strings = {
   "command-description-clone": {
     "__desc__": "Description shown in the help dialog for the git clone command",
     "en_US": "Clone a repository into a new directory",
+    "es_ES": "Clonar un repositorio en un directorio nuevo",
     "hi_IN": "किसी repository को नई directory में clone करें",
     "bn_BD": "একটি repository নতুন ডিরেক্টরিতে clone করো",
     "fr_FR": "Cloner un dépôt dans un nouveau répertoire",
@@ -4613,6 +4618,7 @@ exports.strings = {
   "command-description-fakeCreateRemote": {
     "__desc__": "Description shown in the help dialog for the git fakeCreateRemote command",
     "en_US": "Create a fake remote repository from the current local repository",
+    "es_ES": "Crear un repositorio remoto simulado a partir del local actual",
     "hi_IN": "मौजूदा local repository से एक नकली remote repository बनाएँ",
     "bn_BD": "বর্তমান local repository থেকে একটি নকল remote repository তৈরি করো",
     "fr_FR": "Créer un faux dépôt distant à partir du dépôt local actuel",
@@ -4625,6 +4631,7 @@ exports.strings = {
   "command-description-remote": {
     "__desc__": "Description shown in the help dialog for the git remote command",
     "en_US": "Manage set of tracked repositories",
+    "es_ES": "Gestionar los repositorios remotos seguidos",
     "hi_IN": "Track की जा रही repositories को manage करें",
     "bn_BD": "ট্র্যাক করা repository-গুলোর সেট পরিচালনা করো",
     "fr_FR": "Gérer l'ensemble des dépôts suivis",
@@ -4637,6 +4644,7 @@ exports.strings = {
   "command-description-fetch": {
     "__desc__": "Description shown in the help dialog for the git fetch command",
     "en_US": "Download objects and refs from another repository",
+    "es_ES": "Descargar objetos y referencias desde otro repositorio",
     "hi_IN": "दूसरी repository से objects और refs download करें",
     "bn_BD": "অন্য repository থেকে অবজেক্ট ও ref ডাউনলোড করো",
     "fr_FR": "Télécharger les objets et références d'un autre dépôt",
@@ -4649,6 +4657,7 @@ exports.strings = {
   "command-description-branch": {
     "__desc__": "Description shown in the help dialog for the git branch command",
     "en_US": "List, create, or delete branches",
+    "es_ES": "Listar, crear o borrar ramas",
     "hi_IN": "Branches की list देखें, बनाएँ या delete करें",
     "bn_BD": "branch-এর তালিকা দেখো, তৈরি করো বা মোছো",
     "fr_FR": "Lister, créer ou supprimer des branches",
@@ -4661,6 +4670,7 @@ exports.strings = {
   "command-description-add": {
     "__desc__": "Description shown in the help dialog for the git add command",
     "en_US": "Add file contents to the staging area",
+    "es_ES": "Añadir cambios de archivos al área de preparación (staging)",
     "hi_IN": "File के contents को staging area में add करें",
     "bn_BD": "ফাইলের বিষয়বস্তু staging area-তে যোগ করো",
     "fr_FR": "Ajouter le contenu de fichiers à l'index",
@@ -4673,6 +4683,7 @@ exports.strings = {
   "command-description-restore": {
     "__desc__": "Description shown in the help dialog for the git restore command",
     "en_US": "Restore working tree files",
+    "es_ES": "Restaurar archivos del árbol de trabajo",
     "hi_IN": "Working tree की files को restore करें",
     "bn_BD": "working tree-র ফাইল পুনরুদ্ধার করো",
     "fr_FR": "Restaurer les fichiers de l'arbre de travail",
@@ -4685,6 +4696,7 @@ exports.strings = {
   "command-description-reset": {
     "__desc__": "Description shown in the help dialog for the git reset command",
     "en_US": "Reset current HEAD to a specified state",
+    "es_ES": "Restablecer el HEAD actual a un estado indicado",
     "hi_IN": "मौजूदा HEAD को किसी तय state पर reset करें",
     "bn_BD": "বর্তমান HEAD-কে নির্দিষ্ট অবস্থায় রিসেট করো",
     "fr_FR": "Réinitialiser HEAD à l'état spécifié",
@@ -4697,6 +4709,7 @@ exports.strings = {
   "command-description-revert": {
     "__desc__": "Description shown in the help dialog for the git revert command",
     "en_US": "Revert some existing commits",
+    "es_ES": "Revertir commits existentes creando commits nuevos",
     "hi_IN": "कुछ मौजूदा commits को revert करें",
     "bn_BD": "কিছু বিদ্যমান commit revert করো",
     "fr_FR": "Annuler des commits existants",
@@ -4709,6 +4722,7 @@ exports.strings = {
   "command-description-merge": {
     "__desc__": "Description shown in the help dialog for the git merge command",
     "en_US": "Join two or more development histories together",
+    "es_ES": "Unir dos o más historiales de desarrollo",
     "hi_IN": "दो या ज़्यादा development histories को एक साथ जोड़ें",
     "bn_BD": "দুই বা ততোধিক উন্নয়ন-ইতিহাস একসঙ্গে জোড়ো",
     "fr_FR": "Fusionner deux historiques de développement ou plus",
@@ -4721,6 +4735,7 @@ exports.strings = {
   "command-description-revlist": {
     "__desc__": "Description shown in the help dialog for the git revlist command",
     "en_US": "List commits reachable from specified commit(s)",
+    "es_ES": "Listar commits alcanzables desde los commits indicados",
     "hi_IN": "दिए गए commit(s) से पहुँचे जा सकने वाले commits की list दिखाएँ",
     "bn_BD": "নির্দিষ্ট commit থেকে পৌঁছানো যায় এমন commit-এর তালিকা দেখাও",
     "fr_FR": "Lister les commits accessibles depuis le(s) commit(s) spécifié(s)",
@@ -4733,6 +4748,7 @@ exports.strings = {
   "command-description-log": {
     "__desc__": "Description shown in the help dialog for the git log command",
     "en_US": "Show commit logs",
+    "es_ES": "Mostrar el historial de commits",
     "hi_IN": "Commit logs दिखाएँ",
     "bn_BD": "commit log দেখাও",
     "fr_FR": "Afficher l'historique des commits",
@@ -4745,6 +4761,7 @@ exports.strings = {
   "command-description-show": {
     "__desc__": "Description shown in the help dialog for the git show command",
     "en_US": "Show various types of objects",
+    "es_ES": "Mostrar distintos tipos de objetos",
     "hi_IN": "अलग-अलग तरह के objects दिखाएँ",
     "bn_BD": "বিভিন্ন ধরনের অবজেক্ট দেখাও",
     "fr_FR": "Afficher différents types d'objets",
@@ -4757,6 +4774,7 @@ exports.strings = {
   "command-description-rebase": {
     "__desc__": "Description shown in the help dialog for the git rebase command",
     "en_US": "Reapply commits on top of another base tip",
+    "es_ES": "Reaplicar commits sobre otra base",
     "hi_IN": "Commits को किसी दूसरे base के ऊपर फिर से apply करें",
     "bn_BD": "অন্য একটি base-এর ওপর commit পুনরায় প্রয়োগ করো",
     "fr_FR": "Réappliquer des commits sur une autre base",
@@ -4769,6 +4787,7 @@ exports.strings = {
   "command-description-status": {
     "__desc__": "Description shown in the help dialog for the git status command",
     "en_US": "Show the working tree status",
+    "es_ES": "Mostrar el estado del árbol de trabajo",
     "hi_IN": "Working tree की status दिखाएँ",
     "bn_BD": "working tree-র অবস্থা দেখাও",
     "fr_FR": "Afficher l'état de l'arbre de travail",
@@ -4781,6 +4800,7 @@ exports.strings = {
   "command-description-checkout": {
     "__desc__": "Description shown in the help dialog for the git checkout command",
     "en_US": "Switch branches or restore working tree files",
+    "es_ES": "Cambiar de rama o restaurar archivos del árbol de trabajo",
     "hi_IN": "Branches बदलें या working tree की files restore करें",
     "bn_BD": "branch বদলাও বা working tree-র ফাইল পুনরুদ্ধার করো",
     "fr_FR": "Changer de branche ou restaurer les fichiers de l'arbre de travail",
@@ -4793,6 +4813,7 @@ exports.strings = {
   "command-description-push": {
     "__desc__": "Description shown in the help dialog for the git push command",
     "en_US": "Update remote refs along with associated objects",
+    "es_ES": "Actualizar referencias remotas junto con sus objetos asociados",
     "hi_IN": "Remote refs को उनसे जुड़े objects के साथ update करें",
     "bn_BD": "সংশ্লিষ্ট অবজেক্টসহ remote ref হালনাগাদ করো",
     "fr_FR": "Mettre à jour les références distantes ainsi que les objets associés",
@@ -4805,6 +4826,7 @@ exports.strings = {
   "command-description-describe": {
     "__desc__": "Description shown in the help dialog for the git describe command",
     "en_US": "Give an object a human readable name",
+    "es_ES": "Dar a un objeto un nombre legible por humanos",
     "hi_IN": "किसी object को इंसानों के पढ़ने लायक नाम दें",
     "bn_BD": "কোনো অবজেক্টকে মানুষের পাঠযোগ্য একটি নাম দাও",
     "fr_FR": "Donner à un objet un nom lisible par un humain",
@@ -4817,6 +4839,7 @@ exports.strings = {
   "command-description-tag": {
     "__desc__": "Description shown in the help dialog for the git tag command",
     "en_US": "Create, list, or delete tag references",
+    "es_ES": "Crear, listar o borrar referencias de etiquetas (tags)",
     "hi_IN": "Tag references बनाएँ, list करें या delete करें",
     "bn_BD": "tag ref তৈরি করো, তালিকা দেখো বা মোছো",
     "fr_FR": "Créer, lister ou supprimer des tags",
@@ -4829,6 +4852,7 @@ exports.strings = {
   "command-description-switch": {
     "__desc__": "Description shown in the help dialog for the git switch command",
     "en_US": "Switch branches",
+    "es_ES": "Cambiar de rama",
     "hi_IN": "Branches बदलें",
     "bn_BD": "branch বদলাও",
     "fr_FR": "Changer de branche",
