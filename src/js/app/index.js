@@ -268,28 +268,32 @@ var initDemo = function(sandbox) {
     commands = [
       'level ' + unescape(params.level),
     ];
-  } else if (params.gist_level_id) {
-    $.ajax({
-      url: 'https://api.github.com/gists/' + params.gist_level_id,
-      type: 'GET',
-      dataType: 'jsonp',
-      success: function(response) {
-        var data = response.data || {};
-        var files = data.files || {};
-        if (!Object.keys(files).length) {
-          console.warn('no files found');
-          return;
+  } else if (params.practica) {
+    var practicaId = String(params.practica);
+    if (!/^[a-z0-9_-]+$/i.test(practicaId)) {
+      console.warn('practica inválida:', practicaId);
+    } else {
+      var whenEngineReady = new Promise(function(resolve) {
+        sandbox.mainVis.customEvents.on('gitEngineReady', resolve);
+      });
+      var whenPracticaLoaded = fetch(
+        '/practicas/' + practicaId + '.json',
+        { credentials: 'same-origin' }
+      ).then(function(response) {
+        if (!response.ok) {
+          throw new Error('HTTP ' + response.status);
         }
-        var file = files[Object.keys(files)[0]];
-        if (!file.content) {
-          console.warn('file empty');
-        }
+        return response.text();
+      });
+      Promise.all([whenEngineReady, whenPracticaLoaded]).then(function(results) {
         eventBaton.trigger(
           'commandSubmitted',
-          'importLevelNow ' + escape(file.content) + '; clear; show goal;'
+          'importLevelNow ' + escape(results[1]) + '; clear; show goal;'
         );
-      }
-    });
+      }).catch(function(err) {
+        console.warn('No se pudo cargar la práctica:', practicaId, err);
+      });
+    }
   } else if (!params.hasOwnProperty('NODEMO')) {
     commands = [
       "help;",
