@@ -1092,6 +1092,19 @@ GitEngine.prototype.getRevertID = function(oldId) {
   return candidate;
 };
 
+GitEngine.prototype.assertDirtyFilesNotTouched = function(touchedPaths) {
+  var dirty = this.getUnstagedChanges().concat(this.getStagedChanges());
+  var conflicts = touchedPaths.filter(function(p) {
+    return dirty.indexOf(p) !== -1;
+  });
+  if (conflicts.length) {
+    throw new GitError({
+      msg: 'error: Your local changes to the following files would be overwritten by merge:\n\t' +
+        conflicts.join('\n\t') + '\nPlease commit your changes or stash them before you merge.'
+    });
+  }
+};
+
 GitEngine.prototype.revert = function(whichCommits, options) {
   options = options || {};
   if (this.isFileContentMode()) {
@@ -1117,6 +1130,18 @@ GitEngine.prototype.revert = function(whichCommits, options) {
   }, this);
 
   if (this.isFileContentMode()) {
+    var revTouched = [];
+    toRevert.forEach(function(c) {
+      var p = (c.get('parents') || [])[(options.mainline ? options.mainline - 1 : 0)] || this.rootCommit;
+      var cFiles = this.getFilesAtCommit(c);
+      var pFiles = this.getFilesAtCommit(p);
+      Object.keys(Object.assign({}, cFiles, pFiles)).forEach(function(f) {
+        if (cFiles[f] !== pFiles[f] && revTouched.indexOf(f) === -1) {
+          revTouched.push(f);
+        }
+      });
+    }, this);
+    this.assertDirtyFilesNotTouched(revTouched);
     var prevTree = this.exportTree();
     var baseCommit = this.getCommitFromRef('HEAD');
     var remaining = toRevert.map(function(c) { return c.get('id'); });
@@ -1148,6 +1173,7 @@ GitEngine.prototype.revert = function(whichCommits, options) {
         commitMessage: revMsg,
         changedFiles: revChanged.length ? revChanged : undefined,
         cambios: revChanged.length ? revRes.changes : undefined,
+        revertedCommit: rid,
       };
       if ((oldC.get('parents') || []).length > 1 && options.mainline) {
         revExtra.revertedMerge = { commit: rid, mainline: options.mainline };
@@ -1177,7 +1203,8 @@ GitEngine.prototype.revert = function(whichCommits, options) {
       oldMsg: oldCommit.get('commitMessage')
     });
     var extraAttrs = Object.assign({
-      commitMessage: commitMessage
+      commitMessage: commitMessage,
+      revertedCommit: oldCommit.get('id'),
     }, this.copiedChangedFiles(oldCommit));
     if ((oldCommit.get('parents') || []).length > 1 && options.mainline) {
       extraAttrs.revertedMerge = {
@@ -1221,6 +1248,18 @@ GitEngine.prototype.reset = function(target) {
 GitEngine.prototype.setupCherrypickChain = function(toCherrypick) {
   if (this.isFileContentMode()) {
     this.assertNoPendingOperation('cherry-pick');
+    var cpTouched = [];
+    toCherrypick.forEach(function(c) {
+      var p = (c.get('parents') || [])[0] || this.rootCommit;
+      var cFiles = this.getFilesAtCommit(c);
+      var pFiles = this.getFilesAtCommit(p);
+      Object.keys(Object.assign({}, cFiles, pFiles)).forEach(function(f) {
+        if (cFiles[f] !== pFiles[f] && cpTouched.indexOf(f) === -1) {
+          cpTouched.push(f);
+        }
+      });
+    }, this);
+    this.assertDirtyFilesNotTouched(cpTouched);
     var prevTree = this.exportTree();
     var baseCommit = this.getCommitFromRef('HEAD');
     var remaining = toCherrypick.map(function(c) { return c.get('id'); });
@@ -2742,6 +2781,11 @@ GitEngine.prototype.hgRebase = function(destination, base) {
 GitEngine.prototype.rebase = function(targetSource, currentLocation, options) {
   if (this.isFileContentMode()) {
     this.assertNoPendingOperation('rebase');
+    if (this.getUnstagedChanges().length) {
+      throw new GitError({
+        msg: 'error: cannot rebase: You have unstaged changes.\nPlease commit or stash them.'
+      });
+    }
   }
   // first some conditions
   if (this.isUpstreamOf(targetSource, currentLocation)) {
@@ -3154,6 +3198,14 @@ GitEngine.prototype.merge = function(targetSource, options) {
   }
 
   if (this.isUpstreamOf(currentLocation, targetSource) && !options.noFF && !options.squash) {
+    if (this.isFileContentMode()) {
+      var ffCurFiles = this.getFilesAtCommit(this.getCommitFromRef(currentLocation));
+      var ffNextFiles = this.getFilesAtCommit(this.getCommitFromRef(targetSource));
+      var ffTouched = Object.keys(Object.assign({}, ffCurFiles, ffNextFiles)).filter(function(f) {
+        return ffCurFiles[f] !== ffNextFiles[f];
+      });
+      this.assertDirtyFilesNotTouched(ffTouched);
+    }
     // just set the target of this current location to the source
     this.setTargetLocation(currentLocation, this.getCommitFromRef(targetSource));
     // get fresh animation to happen
@@ -3175,6 +3227,8 @@ GitEngine.prototype.merge = function(targetSource, options) {
   if (this.isFileContentMode()) {
     var base = this.getCommonAncestor(parent1, parent2, true);
     var mergeRes = this.applyThreeWayMerge(base, parent1, parent2, targetSource);
+    var mTouched = Object.keys(mergeRes.changes).concat(Object.keys(mergeRes.conflicts));
+    this.assertDirtyFilesNotTouched(mTouched);
     if (mergeRes.hasConflicts) {
       var prevTree = this.exportTree();
       this.writeConflictState(mergeRes);
@@ -3978,6 +4032,7 @@ GitEngine.prototype.stashApply = function(options) {
     throw new GitError({ msg: 'No stash entries found.' });
   }
   var entry = this.stashStack[0];
+  this.assertDirtyFilesNotTouched(Object.keys(entry.cambios || {}));
   var baseCommit = this.refs[entry.baseCommitId] || this.getCommitFromRef('HEAD');
   var baseFiles = this.getFilesAtCommit(baseCommit);
   var oursFiles = this.getFilesAtCommit(this.getCommitFromRef('HEAD'));
@@ -3993,7 +4048,12 @@ GitEngine.prototype.stashApply = function(options) {
     });
   }
   Object.keys(entry.cambios).forEach(function(path) {
-    this.workingChanges[path] = { estado: 'modified', valor: entry.cambios[path] };
+    if (oursFiles[path] === entry.cambios[path]) {
+      // Already matches HEAD -> leave working tree clean!
+      delete this.workingChanges[path];
+    } else {
+      this.workingChanges[path] = { estado: 'modified', valor: entry.cambios[path] };
+    }
   }, this);
   if (options.pop) {
     this.stashStack.shift();
