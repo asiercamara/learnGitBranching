@@ -1487,7 +1487,7 @@ GitEngine.prototype.pushTags = function(tagList) {
         var parents = (commit.get('parents') || []).map(function(p) {
           return self.origin.refs[p.get('id')];
         });
-        var newCommit = self.origin.makeCommit(parents, commit.get('id'));
+        var newCommit = self.origin.makeCommit(parents, commit.get('id'), self.sameCommitOptions(commit));
         return self.animationFactory.playCommitBirthPromiseAnimation(
           newCommit,
           self.origin.gitVisuals
@@ -1662,7 +1662,7 @@ GitEngine.prototype.push = function(options) {
     var parents = parentIDs.map(function(parentID) {
       return this.origin.refs[parentID];
     }, this);
-    return this.origin.makeCommit(parents, id);
+    return this.origin.makeCommit(parents, id, this.sameCommitOptions(this.refs[id]));
   }.bind(this);
 
   // now make the promise chain to make each commit
@@ -1905,7 +1905,7 @@ GitEngine.prototype.fetchCore = function(sourceDestPairs, options) {
     var parents = parentIDs.map(function(parentID) {
       return this.resolveID(parentID);
     }, this);
-    return this.makeCommit(parents, id);
+    return this.makeCommit(parents, id, this.sameCommitOptions(this.origin.refs[id]));
   }.bind(this);
 
   // now make the promise chain to make each commit
@@ -1975,14 +1975,18 @@ GitEngine.prototype.pull = function(options) {
   options = options || {};
   var localBranch = this.getOneBeforeCommit('HEAD');
 
-  // no matter what fetch
-  var pendingFetch = this.fetch({
+  // Real `git pull` updates all remote-tracking refs (`origin/*`), not only
+  // the current branch's upstream (unless an explicit destination refspec was given).
+  var fetchOptions = {
     dontResolvePromise: true,
     dontThrowOnNoFetch: true,
     force: options.force,
-    source: options.source,
     destination: options.destination
-  });
+  };
+  if (options.destination) {
+    fetchOptions.source = options.source;
+  }
+  var pendingFetch = this.fetch(fetchOptions);
 
   if (!pendingFetch) {
     // short circuited for some reason
@@ -2048,7 +2052,11 @@ GitEngine.prototype.pullFinishWithRebase = function(
     } catch (err) {
       this.filterError(err);
       if (err.getMsg() !== intl.str('git-error-rebase-none')) {
-        throw err;
+        this.command.set('error', err);
+        if (this.gitVisuals && this.gitVisuals.visStagingArea) {
+          this.gitVisuals.visStagingArea.refresh();
+        }
+        throw SHORT_CIRCUIT_CHAIN;
       }
       this.setTargetLocation(
         localBranch,
@@ -2115,7 +2123,17 @@ GitEngine.prototype.pullFinishWithMerge = function(
     return this.animationFactory.getDelayedPromise(700);
   }.bind(this));
   chain = chain.then(function() {
-    var newCommit = this.merge(remoteBranch);
+    var newCommit;
+    try {
+      newCommit = this.merge(remoteBranch);
+    } catch (err) {
+      this.filterError(err);
+      this.command.set('error', err);
+      if (this.gitVisuals && this.gitVisuals.visStagingArea) {
+        this.gitVisuals.visStagingArea.refresh();
+      }
+      throw SHORT_CIRCUIT_CHAIN;
+    }
     if (!newCommit) {
       // it is a fast forward
       return this.animationFactory.playRefreshAnimation(this.gitVisuals);
@@ -2159,6 +2177,19 @@ GitEngine.prototype.receiveTeamwork = function(id, branch, animationQueue) {
   this.setTargetLocation(this.HEAD, newCommit);
 
   return newCommit;
+};
+
+// Fetch, pull and push create the same commit on the other side, keeping its
+// file metadata and message intact (required for cross-remote conflicts).
+GitEngine.prototype.sameCommitOptions = function(commit) {
+  var out = {};
+  ['changedFiles', 'cambios', 'commitMessage'].forEach(function(key) {
+    var value = commit && typeof commit.get === 'function' ? commit.get(key) : undefined;
+    if (value !== undefined) {
+      out[key] = value;
+    }
+  });
+  return out;
 };
 
 // Commits made by replaying an existing commit (cherry-pick, rebase, revert)
@@ -3234,8 +3265,18 @@ GitEngine.prototype.merge = function(targetSource, options) {
 
   var mergeAttrs = {};
   if (this.isFileContentMode()) {
+    var targetLabel = typeof targetSource === 'string'
+      ? targetSource
+      : (targetSource && typeof targetSource.get === 'function'
+        ? targetSource.get('id')
+        : String(targetSource));
+    if (typeof document !== 'undefined' && document.body &&
+        document.body.classList && document.body.classList.contains('incrustado') &&
+        targetLabel.indexOf('o/') === 0) {
+      targetLabel = 'origin/' + targetLabel.slice(2);
+    }
     var base = this.getCommonAncestor(parent1, parent2, true);
-    var mergeRes = this.applyThreeWayMerge(base, parent1, parent2, targetSource);
+    var mergeRes = this.applyThreeWayMerge(base, parent1, parent2, targetLabel);
     var mTouched = Object.keys(mergeRes.changes).concat(Object.keys(mergeRes.conflicts));
     this.assertDirtyFilesNotTouched(mTouched);
     if (mergeRes.hasConflicts) {
@@ -3243,7 +3284,7 @@ GitEngine.prototype.merge = function(targetSource, options) {
       this.writeConflictState(mergeRes);
       this.pendingOperation = {
         type: 'merge',
-        target: targetSource,
+        target: targetLabel,
         targetCommitId: parent2.get('id'),
         prevTree: prevTree,
       };
@@ -3610,6 +3651,10 @@ GitEngine.prototype.dispatchProcess = function(command, deferred) {
   // set up the animation queue
   var whenDone = function() {
     this.syncPromptSign();
+    if (command.get('error')) {
+      deferred.resolve();
+      return;
+    }
     command.finishWith(deferred);
   }.bind(this);
   this.animationQueue = new AnimationQueue({
@@ -4012,17 +4057,26 @@ GitEngine.prototype.stashPush = function(options) {
     throw new CommandResult({ msg: 'No local changes to save' });
   }
   var cambios = {};
+  var untrackedMap = {};
   keys.forEach(function(path) {
+    var entry = fileState.normalizeChangeEntry(this.workingChanges[path]);
     cambios[path] = this.getWorkingFileValue(path);
+    if (entry && entry.untracked) {
+      untrackedMap[path] = true;
+    }
     delete this.workingChanges[path];
   }, this);
   var branch = this.getDetachedHead() ? 'HEAD' : this.resolveNameNoPrefix('HEAD');
   var msg = options.message || ('WIP on ' + branch + ': ' + this.getCommitFromRef('HEAD').get('id'));
-  this.stashStack.unshift({
+  var stashEntry = {
     message: msg,
     cambios: cambios,
     baseCommitId: this.getCommitFromRef('HEAD').get('id'),
-  });
+  };
+  if (Object.keys(untrackedMap).length) {
+    stashEntry.untracked = Object.keys(untrackedMap);
+  }
+  this.stashStack.unshift(stashEntry);
 };
 
 GitEngine.prototype.stashList = function() {
@@ -4061,7 +4115,11 @@ GitEngine.prototype.stashApply = function(options) {
       // Already matches HEAD -> leave working tree clean!
       delete this.workingChanges[path];
     } else {
-      this.workingChanges[path] = { estado: 'modified', valor: entry.cambios[path] };
+      var restored = { estado: 'modified', valor: entry.cambios[path] };
+      if (Array.isArray(entry.untracked) && entry.untracked.indexOf(path) !== -1) {
+        restored.untracked = true;
+      }
+      this.workingChanges[path] = restored;
     }
   }, this);
   if (options.pop) {
