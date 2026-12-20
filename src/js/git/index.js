@@ -6,6 +6,7 @@ var AnimationQueue = require('../visuals/animation').AnimationQueue;
 var TreeCompare = require('../graph/treeCompare');
 
 var Graph = require('../graph');
+var fileState = require('./fileState');
 var Errors = require('../util/errors');
 var Main = require('../app');
 var Commands = require('../commands');
@@ -44,7 +45,10 @@ function GitEngine(options) {
   // graph-only levels behave exactly as before. See getStatusMsg / addFiles /
   // commit for how these are used.
   this.changesModelEngaged = false;
-  this.workingChanges = {};   // { path: 'modified' | 'staged' }
+  this.workingChanges = {};   // { path: 'modified' | 'staged' | { estado, valor, untracked } }
+  this.archivos = null;       // initial file map when Bloque 3 file-content mode is active
+  this.stashStack = [];       // [{ message, cambios, baseCommitId }]
+  this.pendingOperation = null; // { type: 'merge'|'rebase'|'cherry-pick'|'revert', ... }
 
   this.branchCollection = options.branches;
   this.tagCollection = options.tags;
@@ -284,6 +288,15 @@ GitEngine.prototype.exportTree = function() {
   if (Object.keys(this.workingChanges).length) {
     totalExport.workingChanges = this.workingChanges;
   }
+  if (this.archivos) {
+    totalExport.archivos = Object.assign({}, this.archivos);
+  }
+  if (this.stashStack && this.stashStack.length) {
+    totalExport.stashStack = JSON.parse(JSON.stringify(this.stashStack));
+  }
+  if (this.pendingOperation) {
+    totalExport.pendingOperation = JSON.parse(JSON.stringify(this.pendingOperation));
+  }
   return totalExport;
 };
 
@@ -378,7 +391,13 @@ GitEngine.prototype.instantiateFromTree = function(tree, options) {
   // the exported flag keeps it on for the rest of the level (even after the
   // working directory becomes clean).
   this.workingChanges = tree.workingChanges || {};
+  this.archivos = tree.archivos ||
+    (this.getLevelBlob && this.getLevelBlob().archivos) ||
+    null;
+  this.stashStack = Array.isArray(tree.stashStack) ? tree.stashStack : [];
+  this.pendingOperation = tree.pendingOperation || null;
   this.changesModelEngaged = !!tree.changesModelEngaged ||
+    !!this.archivos ||
     Object.keys(this.workingChanges).length > 0;
 
   // Opt-in clone semantics (see constructor comment). A level flips this on
@@ -751,6 +770,9 @@ GitEngine.prototype.removeAll = function(options) {
   // reset the simulated changes model (see constructor)
   this.changesModelEngaged = false;
   this.workingChanges = {};
+  this.archivos = null;
+  this.stashStack = [];
+  this.pendingOperation = null;
 
   if (this.origin && !options.preserveOrigin) {
     // we will restart all this jazz during init from tree
@@ -769,6 +791,47 @@ GitEngine.prototype.getDetachedHead = function() {
   return targetType !== 'branch';
 };
 
+GitEngine.prototype.getLevelBlob = function() {
+  if (this.levelBlob) {
+    return this.levelBlob;
+  }
+  if (this.gitVisuals && typeof this.gitVisuals.getLevelBlob === 'function') {
+    return this.gitVisuals.getLevelBlob() || {};
+  }
+  return {};
+};
+
+GitEngine.prototype.isStrictUpstream = function() {
+  var blob = this.getLevelBlob();
+  if (blob.estricto) {
+    return true;
+  }
+  return typeof document !== 'undefined' &&
+    Boolean(document.body && document.body.classList && document.body.classList.contains('incrustado'));
+};
+
+GitEngine.prototype.isBranchProtected = function(branchName) {
+  var blob = this.getLevelBlob();
+  var protectedList = blob.protegidas;
+  if (!Array.isArray(protectedList) || !protectedList.length) {
+    return false;
+  }
+  return protectedList.some(function(pattern) {
+    if (typeof pattern !== 'string') {
+      return false;
+    }
+    var escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    return new RegExp('^' + escaped + '$').test(branchName);
+  });
+};
+
+GitEngine.prototype.normalizeOriginRef = function(ref) {
+  if (typeof ref === 'string' && ref.indexOf('origin/') === 0 && !this.refs[ref]) {
+    return ORIGIN_PREFIX + ref.slice('origin/'.length);
+  }
+  return ref;
+};
+
 GitEngine.prototype.validateBranchName = function(name) {
   // Lets escape some of the nasty characters
   name = name.replace(/&#x2F;/g,"\/");
@@ -777,7 +840,8 @@ GitEngine.prototype.validateBranchName = function(name) {
   // can contain a slash or dash, and then ends with alpha
   if (
     !/^\w([.\/\-]?\w+)*$/.test(name) ||
-    name.search('o/') === 0
+    name.search('o/') === 0 ||
+    name.search('origin/') === 0
   ) {
     throw new GitError({
       msg: intl.str(
@@ -802,8 +866,8 @@ GitEngine.prototype.validateBranchName = function(name) {
       )
     });
   }
-  if (name.length > 9) {
-    name = name.slice(0, 9);
+  if (name.length > 30) {
+    name = name.slice(0, 30);
     this.command.addWarning(
       intl.str(
         'branch-name-short',
@@ -828,7 +892,7 @@ GitEngine.prototype.validateAndMakeBranch = function(id, target) {
   return this.makeBranch(id, target);
 };
 
-GitEngine.prototype.validateAndMakeTag = function(id, target) {
+GitEngine.prototype.validateAndMakeTag = function(id, target, options) {
   id = this.validateBranchName(id);
   if (this.refs[id]) {
     throw new GitError({
@@ -839,7 +903,7 @@ GitEngine.prototype.validateAndMakeTag = function(id, target) {
     });
   }
 
-  this.makeTag(id, target);
+  this.makeTag(id, target, options);
 };
 
 GitEngine.prototype.makeBranch = function(id, target) {
@@ -857,15 +921,19 @@ GitEngine.prototype.makeBranch = function(id, target) {
   return branch;
 };
 
-GitEngine.prototype.makeTag = function(id, target) {
+GitEngine.prototype.makeTag = function(id, target, options) {
   if (this.refs[id]) {
     throw new Error('woah already have that');
   }
 
-  var tag = new Tag({
+  var tagAttrs = {
     target: target,
     id: id
-  });
+  };
+  if (options && options.message) {
+    tagAttrs.message = options.message;
+  }
+  var tag = new Tag(tagAttrs);
   this.tagCollection.add(tag);
   this.refs[tag.get('id')] = tag;
   return tag;
@@ -1004,16 +1072,6 @@ GitEngine.prototype.makeCommit = function(parents, id, options) {
   return commit;
 };
 
-GitEngine.prototype.getLevelBlob = function() {
-  if (this.levelBlob) {
-    return this.levelBlob;
-  }
-  if (this.gitVisuals && typeof this.gitVisuals.getLevelBlob === 'function') {
-    return this.gitVisuals.getLevelBlob() || {};
-  }
-  return {};
-};
-
 GitEngine.prototype.getRevertID = function(oldId) {
   var blob = this.getLevelBlob();
   var embedded = typeof document !== 'undefined' &&
@@ -1031,11 +1089,72 @@ GitEngine.prototype.getRevertID = function(oldId) {
   return candidate;
 };
 
-GitEngine.prototype.revert = function(whichCommits) {
-  // resolve the commits we will rebase
+GitEngine.prototype.revert = function(whichCommits, options) {
+  options = options || {};
+  if (this.isFileContentMode()) {
+    this.assertNoPendingOperation('revert');
+  }
+  // resolve the commits we will revert
   var toRevert = whichCommits.map(function(stringRef) {
-    return this.getCommitFromRef(stringRef);
+    var commit = this.getCommitFromRef(stringRef);
+    var parents = commit.get('parents') || [];
+    if (parents.length > 1) {
+      if (!options.mainline) {
+        throw new GitError({
+          msg: 'error: commit ' + commit.get('id') + ' is a merge but no -m option was given.'
+        });
+      }
+      if (options.mainline > parents.length) {
+        throw new GitError({
+          msg: 'error: commit ' + commit.get('id') + ' does not have parent ' + options.mainline
+        });
+      }
+    }
+    return commit;
   }, this);
+
+  if (this.isFileContentMode()) {
+    var prevTree = this.exportTree();
+    var baseCommit = this.getCommitFromRef('HEAD');
+    var remaining = toRevert.map(function(c) { return c.get('id'); });
+    while (remaining.length) {
+      var rid = remaining.shift();
+      var oldC = this.refs[rid];
+      var parentC = (oldC.get('parents') || [])[(options.mainline ? options.mainline - 1 : 0)] || this.rootCommit;
+      var revRes = this.applyThreeWayMerge(oldC, baseCommit, parentC, rid);
+      var newId = this.getRevertID(rid);
+      var revMsg = intl.str('git-revert-msg', {
+        oldCommit: this.resolveName(oldC),
+        oldMsg: oldC.get('commitMessage')
+      });
+      if (revRes.hasConflicts) {
+        this.writeConflictState(revRes);
+        this.pendingOperation = {
+          type: 'revert',
+          prevTree: prevTree,
+          remainingCommitIds: remaining,
+          currentNewId: newId,
+          currentMsg: revMsg,
+        };
+        throw new GitError({
+          msg: 'CONFLICT (content): Merge conflict in ' + Object.keys(revRes.conflicts).join(', ')
+        });
+      }
+      var revChanged = Object.keys(revRes.changes).sort();
+      var revExtra = {
+        commitMessage: revMsg,
+        changedFiles: revChanged.length ? revChanged : undefined,
+        cambios: revChanged.length ? revRes.changes : undefined,
+      };
+      if ((oldC.get('parents') || []).length > 1 && options.mainline) {
+        revExtra.revertedMerge = { commit: rid, mainline: options.mainline };
+      }
+      baseCommit = this.makeCommit([baseCommit], newId, revExtra);
+      this.setTargetLocation('HEAD', baseCommit);
+    }
+    this.animationQueue.finish();
+    return;
+  }
 
   var chain = Promise.resolve();
   var destBranch = this.resolveID('HEAD');
@@ -1054,12 +1173,19 @@ GitEngine.prototype.revert = function(whichCommits) {
       oldCommit: this.resolveName(oldCommit),
       oldMsg: oldCommit.get('commitMessage')
     });
+    var extraAttrs = Object.assign({
+      commitMessage: commitMessage
+    }, this.copiedChangedFiles(oldCommit));
+    if ((oldCommit.get('parents') || []).length > 1 && options.mainline) {
+      extraAttrs.revertedMerge = {
+        commit: oldCommit.get('id'),
+        mainline: options.mainline
+      };
+    }
     var newCommit = this.makeCommit(
       [base],
       newId,
-      Object.assign({
-        commitMessage: commitMessage
-      }, this.copiedChangedFiles(oldCommit))
+      extraAttrs
     );
     base = newCommit;
 
@@ -1090,6 +1216,42 @@ GitEngine.prototype.reset = function(target) {
 };
 
 GitEngine.prototype.setupCherrypickChain = function(toCherrypick) {
+  if (this.isFileContentMode()) {
+    this.assertNoPendingOperation('cherry-pick');
+    var prevTree = this.exportTree();
+    var baseCommit = this.getCommitFromRef('HEAD');
+    var remaining = toCherrypick.map(function(c) { return c.get('id'); });
+    while (remaining.length) {
+      var cid = remaining.shift();
+      var src = this.refs[cid];
+      var srcParent = (src.get('parents') || [])[0] || this.rootCommit;
+      var cpRes = this.applyThreeWayMerge(srcParent, baseCommit, src, cid);
+      var newId = this.rebaseAltID(cid);
+      if (cpRes.hasConflicts) {
+        this.writeConflictState(cpRes);
+        this.pendingOperation = {
+          type: 'cherry-pick',
+          prevTree: prevTree,
+          remainingCommitIds: remaining,
+          currentNewId: newId,
+          currentMsg: src.get('commitMessage'),
+        };
+        throw new GitError({
+          msg: 'CONFLICT (content): Merge conflict in ' + Object.keys(cpRes.conflicts).join(', ')
+        });
+      }
+      var cpChanged = Object.keys(cpRes.changes).sort();
+      baseCommit = this.makeCommit([baseCommit], newId, {
+        commitMessage: src.get('commitMessage'),
+        changedFiles: cpChanged.length ? cpChanged : undefined,
+        cambios: cpChanged.length ? cpRes.changes : undefined,
+      });
+      this.setTargetLocation('HEAD', baseCommit);
+    }
+    this.animationQueue.finish();
+    return;
+  }
+
   // error checks are all good, lets go!
   var chain = Promise.resolve();
   var destinationBranch = this.resolveID('HEAD');
@@ -1236,10 +1398,89 @@ GitEngine.prototype.getTargetGraphDifference = function(
   return inOrder;
 };
 
+GitEngine.prototype.pushTags = function(tagList) {
+  var self = this;
+  var pushedAny = false;
+  var chain = Promise.resolve();
+
+  tagList.forEach(function(tag) {
+    var tagId = tag.get('id');
+    var targetCommit = self.getCommitFromRef(tag);
+    var targetId = targetCommit.get('id');
+    var existingRemoteTag = self.origin.refs[tagId];
+    if (existingRemoteTag && existingRemoteTag.get('type') === 'tag' &&
+        self.origin.getCommitFromRef(existingRemoteTag).get('id') === targetId) {
+      return;
+    }
+
+    pushedAny = true;
+    // Copy missing commits reachable from targetCommit to origin.
+    var missing = [];
+    var visited = {};
+    var collect = function(commit) {
+      var cid = commit.get('id');
+      if (visited[cid] || self.origin.refs[cid]) {
+        return;
+      }
+      visited[cid] = true;
+      (commit.get('parents') || []).forEach(collect);
+      missing.push(commit);
+    };
+    collect(targetCommit);
+
+    missing.forEach(function(commit) {
+      chain = chain.then(function() {
+        if (self.origin.refs[commit.get('id')]) {
+          return Promise.resolve();
+        }
+        var parents = (commit.get('parents') || []).map(function(p) {
+          return self.origin.refs[p.get('id')];
+        });
+        var newCommit = self.origin.makeCommit(parents, commit.get('id'));
+        return self.animationFactory.playCommitBirthPromiseAnimation(
+          newCommit,
+          self.origin.gitVisuals
+        );
+      });
+    });
+
+    chain = chain.then(function() {
+      var remoteCommit = self.origin.refs[targetId];
+      if (!self.origin.refs[tagId]) {
+        self.origin.makeTag(tagId, remoteCommit, tag.get('message') ? { message: tag.get('message') } : undefined);
+      } else if (self.origin.refs[tagId].get('type') === 'tag') {
+        self.origin.refs[tagId].set('target', remoteCommit);
+      }
+      return self.animationFactory.playRefreshAnimation(self.origin.gitVisuals);
+    });
+  });
+
+  if (!pushedAny) {
+    throw new GitError({
+      msg: intl.str('git-error-origin-fetch-uptodate')
+    });
+  }
+  return chain;
+};
+
 GitEngine.prototype.push = function(options) {
   options = options || {};
 
+  if (options.tags && !options.source) {
+    var allTags = this.tagCollection.toArray();
+    var tagChain = this.pushTags(allTags);
+    if (!options.dontResolvePromise) {
+      this.animationQueue.thenFinish(tagChain);
+    }
+    return;
+  }
+
   if (options.source === "") {
+    if (this.isBranchProtected(options.destination)) {
+      throw new GitError({
+        msg: 'remote: GitLab: You are not allowed to push code to protected branches on this project.'
+      });
+    }
     // delete case
     this.pushDeleteRemoteBranch(
       this.refs[ORIGIN_PREFIX + options.destination],
@@ -1250,16 +1491,45 @@ GitEngine.prototype.push = function(options) {
 
   var sourceBranch = this.resolveID(options.source);
   if (sourceBranch && sourceBranch.attributes.type === 'tag') {
+    var singleTagChain = this.pushTags([sourceBranch]);
+    if (!options.dontResolvePromise) {
+      this.animationQueue.thenFinish(singleTagChain);
+    }
+    return;
+  }
+
+  if (this.isBranchProtected(options.destination)) {
     throw new GitError({
-      msg: intl.str('git-error-push-tag-source'),
+      msg: 'remote: GitLab: You are not allowed to push code to protected branches on this project.'
     });
   }
 
+  var effectiveForce = Boolean(options.force);
+  if (options.forceWithLease && this.origin.doesRefExist(options.destination)) {
+    var remoteOnOrigin = this.origin.resolveID(options.destination);
+    var localTracking = this.refs[ORIGIN_PREFIX + options.destination];
+    if (!localTracking) {
+      throw new GitError({
+        msg: '! [rejected] ' + options.destination + ' -> ' + options.destination + ' (stale info)'
+      });
+    }
+    var expectedId = this.getCommitFromRef(localTracking).get('id');
+    var actualId = this.origin.getCommitFromRef(remoteOnOrigin).get('id');
+    if (expectedId !== actualId) {
+      throw new GitError({
+        msg: '! [rejected] ' + options.destination + ' -> ' + options.destination + ' (stale info)'
+      });
+    }
+    effectiveForce = true;
+  }
+
+  var createdRemoteBranch = false;
   if (!this.origin.doesRefExist(options.destination)) {
     this.makeBranchOnOriginAndTrack(
       options.destination,
       this.getCommitFromRef(sourceBranch)
     );
+    createdRemoteBranch = true;
     // play an animation now since we might not have to fast forward
     // anything... this is weird because we are punting an animation
     // and not resolving the promise but whatever
@@ -1270,7 +1540,7 @@ GitEngine.prototype.push = function(options) {
   var sourceLocation = this.resolveID(options.source || 'HEAD');
 
   // first check if this is even allowed by checking the sync between
-  if (!options.force) {
+  if (!effectiveForce) {
     this.checkUpstreamOfSource(
       this,
       this.origin,
@@ -1290,7 +1560,17 @@ GitEngine.prototype.push = function(options) {
     }
   );
   if (!commitsToMake.length) {
-    if (!options.force) {
+    if (!effectiveForce) {
+      if (options.setUpstream && sourceBranch && sourceBranch.get('type') === 'branch') {
+        var trackingRef = this.refs[ORIGIN_PREFIX + options.destination];
+        if (trackingRef) {
+          this.setLocalToTrackRemote(sourceBranch, trackingRef);
+        }
+        return;
+      }
+      if (createdRemoteBranch) {
+        return;
+      }
       // We are already up to date, and we can't be deleting
       // either since we don't have --force
       throw new GitError({
@@ -1300,6 +1580,13 @@ GitEngine.prototype.push = function(options) {
       var sourceCommit = this.getCommitFromRef(sourceBranch);
       var originCommit = this.getCommitFromRef(branchOnRemote);
       if (sourceCommit.id === originCommit.id) {
+        if (options.setUpstream && sourceBranch && sourceBranch.get('type') === 'branch') {
+          var upRef = this.refs[ORIGIN_PREFIX + options.destination];
+          if (upRef) {
+            this.setLocalToTrackRemote(sourceBranch, upRef);
+          }
+          return;
+        }
         // This is essentially also being up to date
         throw new GitError({
           msg: intl.str('git-error-origin-fetch-uptodate')
@@ -1367,8 +1654,28 @@ GitEngine.prototype.push = function(options) {
   chain = chain.then(function() {
     var localCommit = this.getCommitFromRef(sourceLocation);
     this.setTargetLocation(this.resolveID(ORIGIN_PREFIX + options.destination), localCommit);
+    if (options.setUpstream && sourceBranch && sourceBranch.get('type') === 'branch') {
+      var tracking = this.refs[ORIGIN_PREFIX + options.destination];
+      if (tracking && sourceBranch.getRemoteTrackingBranchID() !== tracking.get('id')) {
+        this.setLocalToTrackRemote(sourceBranch, tracking);
+      }
+    }
     return this.animationFactory.playRefreshAnimation(this.gitVisuals);
   }.bind(this));
+
+  if (options.tags) {
+    chain = chain.then(function() {
+      var tags = this.tagCollection.toArray();
+      if (!tags.length) {
+        return;
+      }
+      try {
+        return this.pushTags(tags);
+      } catch (e) {
+        // tags already up to date
+      }
+    }.bind(this));
+  }
 
   if (!options.dontResolvePromise) {
     this.animationQueue.thenFinish(chain);
@@ -1402,9 +1709,41 @@ GitEngine.prototype.pushDeleteRemoteBranch = function(
   this.origin.externalRefresh();
 };
 
+GitEngine.prototype.pruneRemoteTrackingBranches = function() {
+  var self = this;
+  var stale = [];
+  this.branchCollection.each(function(branch) {
+    if (!branch.getIsRemote()) {
+      return;
+    }
+    var baseId = branch.getBaseID();
+    if (!self.origin.refs[baseId]) {
+      stale.push(branch);
+    }
+  });
+  stale.forEach(function(remoteBranch) {
+    var remoteId = remoteBranch.get('id');
+    self.deleteBranch(remoteBranch);
+    self.branchCollection.each(function(localBranch) {
+      if (localBranch.getRemoteTrackingBranchID() === remoteId) {
+        localBranch.setRemoteTrackingBranchID(null);
+      }
+    });
+  });
+  return stale.length;
+};
+
 GitEngine.prototype.fetch = function(options) {
   options = options || {};
   var didMakeBranch;
+  var prunedCount = 0;
+
+  if (options.prune) {
+    prunedCount = this.pruneRemoteTrackingBranches();
+    if (prunedCount > 0) {
+      options.dontThrowOnNoFetch = true;
+    }
+  }
 
   // first check for super stupid case where we are just making
   // a branch with fetch...
@@ -1604,7 +1943,9 @@ GitEngine.prototype.pull = function(options) {
   if (options.isRebase) {
     this.pullFinishWithRebase(pendingFetch, localBranch, destBranch);
   } else {
-    this.pullFinishWithMerge(pendingFetch, localBranch, destBranch);
+    this.pullFinishWithMerge(pendingFetch, localBranch, destBranch, {
+      ffOnly: Boolean(options.ffOnly)
+    });
   }
 };
 
@@ -1674,14 +2015,22 @@ GitEngine.prototype.pullFinishWithRebase = function(
 GitEngine.prototype.pullFinishWithMerge = function(
   pendingFetch,
   localBranch,
-  remoteBranch
+  remoteBranch,
+  options
 ) {
+  options = options || {};
   var chain = pendingFetch.chain;
 
   chain = chain.then(function() {
     if (this.mergeCheck(remoteBranch, localBranch)) {
       this.command.set('error', new CommandResult({
         msg: intl.str('git-result-uptodate')
+      }));
+      throw SHORT_CIRCUIT_CHAIN;
+    }
+    if (options.ffOnly && !this.isUpstreamOf(localBranch, remoteBranch)) {
+      this.command.set('error', new GitError({
+        msg: 'fatal: Not possible to fast-forward, aborting.'
       }));
       throw SHORT_CIRCUIT_CHAIN;
     }
@@ -1788,9 +2137,20 @@ GitEngine.prototype.cherrypick = function(commit) {
 GitEngine.prototype.commit = function(options) {
   options = options || {};
 
+  if (this.pendingOperation && this.pendingOperation.type === 'merge') {
+    return this.continuePendingOperation('merge');
+  }
+  if (this.pendingOperation) {
+    throw new GitError({
+      msg: 'fatal: You have not concluded your ' + this.pendingOperation.type +
+        '. Use "git ' + this.pendingOperation.type + ' --continue".'
+    });
+  }
+
   // Simulated staging gate: only active when a level engages the changes
   // model. This is what makes `git add` a required step in the staging levels.
   var changedFiles = null;
+  var cambios = null;
   if (this.changesModelEngaged) {
     if (options.all) {
       // git commit -a / --all: stage everything modified first
@@ -1802,6 +2162,9 @@ GitEngine.prototype.commit = function(options) {
       });
     }
     changedFiles = this.getStagedChanges().sort();
+    if (this.isFileContentMode()) {
+      cambios = this.collectStagedCambios();
+    }
   }
 
   var targetCommit = this.getCommitFromRef(this.HEAD);
@@ -1814,6 +2177,9 @@ GitEngine.prototype.commit = function(options) {
   }
 
   var commitOptions = changedFiles ? { changedFiles: changedFiles } : {};
+  if (cambios && Object.keys(cambios).length) {
+    commitOptions.cambios = cambios;
+  }
   var newCommit = this.makeCommit([targetCommit], id, commitOptions);
   if (this.getDetachedHead() && this.mode === 'git') {
     this.command.addWarning(intl.str('git-warning-detached'));
@@ -1905,6 +2271,7 @@ GitEngine.prototype.doesRefExist = function(ref) {
 
 GitEngine.prototype.resolveStringRef = function(ref) {
   ref = this.crappyUnescape(ref);
+  ref = this.normalizeOriginRef(ref);
 
   if (this.refs[ref]) {
     return this.refs[ref];
@@ -1917,10 +2284,10 @@ GitEngine.prototype.resolveStringRef = function(ref) {
   // Attempt to split ref string into a reference and a string of ~ and ^ modifiers.
   var startRef = null;
   var relative = null;
-  var regex = /^([a-zA-Z0-9]+)(([~\^]\d*)*)$/;
+  var regex = /^([a-zA-Z0-9._\/\-]+)(([~\^]\d*)*)$/;
   var matches = regex.exec(ref);
   if (matches) {
-    startRef = matches[1];
+    startRef = this.normalizeOriginRef(matches[1]);
     relative = matches[2];
   } else {
     throw new GitError({
@@ -2370,6 +2737,9 @@ GitEngine.prototype.hgRebase = function(destination, base) {
 };
 
 GitEngine.prototype.rebase = function(targetSource, currentLocation, options) {
+  if (this.isFileContentMode()) {
+    this.assertNoPendingOperation('rebase');
+  }
   // first some conditions
   if (this.isUpstreamOf(targetSource, currentLocation)) {
     this.command.setResult(intl.str('git-result-uptodate'));
@@ -2393,13 +2763,51 @@ GitEngine.prototype.rebase = function(targetSource, currentLocation, options) {
     return;
   }
 
-  // now the part of actually rebasing.
-  // We need to get the downstream set of targetSource first.
-  // then we BFS from currentLocation, using the downstream set as our stopping point.
-  // we need to BFS because we need to include all commits below
-  // pop these commits on top of targetSource and modify their ids with quotes
   var stopSet = Graph.getUpstreamSet(this, targetSource);
   var toRebaseRough = this.getUpstreamDiffFromSet(stopSet, currentLocation);
+  if (this.isFileContentMode()) {
+    var prevTree = this.exportTree();
+    var origBranchObj = this.resolveID(currentLocation);
+    var origBranchName = (origBranchObj.get('type') === 'branch')
+      ? origBranchObj.get('id')
+      : (this.getDetachedHead() ? null : this.resolveNameNoPrefix(currentLocation));
+    var baseCommit = this.getCommitFromRef(targetSource);
+    this.HEAD.set('target', baseCommit);
+    var remaining = toRebaseRough.map(function(c) { return c.get('id'); });
+    while (remaining.length) {
+      var rid = remaining.shift();
+      var src = this.refs[rid];
+      var srcParent = (src.get('parents') || [])[0] || this.rootCommit;
+      var rbRes = this.applyThreeWayMerge(srcParent, baseCommit, src, rid);
+      var newId = this.rebaseAltID(rid);
+      if (rbRes.hasConflicts) {
+        this.writeConflictState(rbRes);
+        this.pendingOperation = {
+          type: 'rebase',
+          prevTree: prevTree,
+          originalBranch: origBranchName,
+          remainingCommitIds: remaining,
+          currentNewId: newId,
+          currentMsg: src.get('commitMessage'),
+        };
+        throw new GitError({
+          msg: 'CONFLICT (content): Merge conflict in ' + Object.keys(rbRes.conflicts).join(', ')
+        });
+      }
+      var rbChanged = Object.keys(rbRes.changes).sort();
+      baseCommit = this.makeCommit([baseCommit], newId, {
+        commitMessage: src.get('commitMessage'),
+        changedFiles: rbChanged.length ? rbChanged : undefined,
+        cambios: rbChanged.length ? rbRes.changes : undefined,
+      });
+      this.setTargetLocation('HEAD', baseCommit);
+    }
+    if (origBranchName && this.refs[origBranchName]) {
+      this.setTargetLocation(this.refs[origBranchName], baseCommit);
+      this.HEAD.set('target', this.refs[origBranchName]);
+    }
+    return;
+  }
   return this.rebaseFinish(toRebaseRough, stopSet, targetSource, currentLocation, options);
 };
 
@@ -2730,6 +3138,9 @@ GitEngine.prototype.mergeCheck = function(targetSource, currentLocation) {
 
 GitEngine.prototype.merge = function(targetSource, options) {
   options = options || {};
+  if (this.isFileContentMode()) {
+    this.assertNoPendingOperation('merge');
+  }
   var currentLocation = 'HEAD';
 
   // first some conditions
@@ -2747,9 +3158,40 @@ GitEngine.prototype.merge = function(targetSource, options) {
     return;
   }
 
+  if (options.ffOnly) {
+    throw new GitError({
+      msg: 'fatal: Not possible to fast-forward, aborting.'
+    });
+  }
+
   // now the part of making a merge commit
   var parent1 = this.getCommitFromRef(currentLocation);
   var parent2 = this.getCommitFromRef(targetSource);
+
+  var mergeAttrs = {};
+  if (this.isFileContentMode()) {
+    var base = this.getCommonAncestor(parent1, parent2, true);
+    var mergeRes = this.applyThreeWayMerge(base, parent1, parent2, targetSource);
+    if (mergeRes.hasConflicts) {
+      var prevTree = this.exportTree();
+      this.writeConflictState(mergeRes);
+      this.pendingOperation = {
+        type: 'merge',
+        target: targetSource,
+        targetCommitId: parent2.get('id'),
+        prevTree: prevTree,
+      };
+      throw new GitError({
+        msg: 'CONFLICT (content): Merge conflict in ' + Object.keys(mergeRes.conflicts).join(', ') +
+          '\nAutomatic merge failed; fix conflicts and then commit the result.'
+      });
+    }
+    var mChanged = Object.keys(mergeRes.changes).sort();
+    if (mChanged.length) {
+      mergeAttrs.changedFiles = mChanged;
+      mergeAttrs.cambios = mergeRes.changes;
+    }
+  }
 
   // we need a fancy commit message
   var msg = intl.str(
@@ -2771,9 +3213,9 @@ GitEngine.prototype.merge = function(targetSource, options) {
   var mergeCommit = this.makeCommit(
     commitParents,
     null,
-    {
+    Object.assign({
       commitMessage: msg
-    }
+    }, mergeAttrs)
   );
 
   this.setTargetLocation(currentLocation, mergeCommit);
@@ -2801,6 +3243,25 @@ GitEngine.prototype.checkout = function(idOrTarget) {
   }
   if (type === 'tag') {
     target = target.get('target');
+  }
+
+  if (this.isFileContentMode()) {
+    this.assertNoPendingOperation('checkout');
+    var dirty = this.getUnstagedChanges().concat(this.getStagedChanges());
+    if (dirty.length) {
+      var curFiles = this.getFilesAtCommit(this.getCommitFromRef('HEAD'));
+      var nextCommit = target.get('type') === 'commit' ? target : target.get('target');
+      var nextFiles = this.getFilesAtCommit(nextCommit);
+      var overwritten = dirty.filter(function(path) {
+        return curFiles[path] !== nextFiles[path];
+      });
+      if (overwritten.length) {
+        throw new GitError({
+          msg: 'error: Your local changes to the following files would be overwritten by checkout:\n\t' +
+            overwritten.join('\n\t') + '\nPlease commit your changes or stash them before you switch branches.'
+        });
+      }
+    }
   }
 
   this.HEAD.set('target', target);
@@ -2831,12 +3292,12 @@ GitEngine.prototype.forceBranch = function(branchName, where) {
   this.setTargetLocation(branch, whereCommit);
 };
 
-GitEngine.prototype.branch = function(name, ref) {
+GitEngine.prototype.branch = function(name, ref, options) {
   var target = this.getCommitFromRef(ref);
   var newBranch = this.validateAndMakeBranch(name, target);
 
   ref = this.resolveID(ref);
-  if (this.isRemoteBranchRef(ref)) {
+  if (this.isRemoteBranchRef(ref) && !(options && options.noTrack)) {
     this.setLocalToTrackRemote(newBranch, ref);
   }
 };
@@ -2874,9 +3335,9 @@ GitEngine.prototype.isRemoteBranchRef = function(ref) {
   return resolved.getIsRemote();
 };
 
-GitEngine.prototype.tag = function(name, ref) {
+GitEngine.prototype.tag = function(name, ref, options) {
   var target = this.getCommitFromRef(ref);
-  this.validateAndMakeTag(name, target);
+  this.validateAndMakeTag(name, target, options);
 };
 
 GitEngine.prototype.describe = function(ref) {
@@ -2978,7 +3439,8 @@ GitEngine.prototype.renameBranch = function(oldName, newName, force) {
   this.deleteBranch(oldBranch);
 };
 
-GitEngine.prototype.validateAndDeleteBranch = function(name) {
+GitEngine.prototype.validateAndDeleteBranch = function(name, options) {
+  options = options || {};
   // trying to delete, lets check our refs
   var target = this.resolveID(name);
 
@@ -2997,6 +3459,16 @@ GitEngine.prototype.validateAndDeleteBranch = function(name) {
     throw new GitError({
       msg: intl.str('git-error-remote-branch')
     });
+  }
+  if (!options.force) {
+    var trackingId = branch.getRemoteTrackingBranchID && branch.getRemoteTrackingBranchID();
+    var reference = (trackingId && this.refs[trackingId]) ? this.refs[trackingId] : 'HEAD';
+    if (!this.isUpstreamOf(branch, reference)) {
+      throw new GitError({
+        msg: "error: The branch '" + branch.get('id') + "' is not fully merged.\n" +
+          "If you are sure you want to delete it, run 'git branch -D " + branch.get('id') + "'."
+      });
+    }
   }
   this.deleteBranch(branch);
 };
@@ -3048,9 +3520,21 @@ GitEngine.prototype.dispatch = function(command, deferred) {
   this.handleModeChange(vcs, executeCommand);
 };
 
+GitEngine.prototype.syncPromptSign = function() {
+  if (typeof document === 'undefined' || !document.querySelector) {
+    return;
+  }
+  var el = document.querySelector('#prompt .promptSign');
+  if (!el) {
+    return;
+  }
+  el.textContent = this.pendingOperation ? ('(' + this.getPromptState() + ') $') : '$';
+};
+
 GitEngine.prototype.dispatchProcess = function(command, deferred) {
   // set up the animation queue
   var whenDone = function() {
+    this.syncPromptSign();
     command.finishWith(deferred);
   }.bind(this);
   this.animationQueue = new AnimationQueue({
@@ -3066,6 +3550,7 @@ GitEngine.prototype.dispatchProcess = function(command, deferred) {
     this.filterError(err);
     // short circuit animation by just setting error and returning
     command.set('error', err);
+    this.syncPromptSign();
     deferred.resolve();
     return;
   }
@@ -3095,9 +3580,51 @@ GitEngine.prototype.show = function(ref) {
 // --- simulated working-directory / staging helpers ------------------------
 // These operate on this.workingChanges (a { path: status } map). They are only
 // exercised while a level has the changes model engaged.
+GitEngine.prototype.isFileContentMode = function() {
+  return Boolean(this.archivos || (this.getLevelBlob().archivos));
+};
+
+GitEngine.prototype.getBaseFiles = function() {
+  return this.archivos || this.getLevelBlob().archivos || {};
+};
+
+GitEngine.prototype.getFilesAtCommit = function(commit) {
+  return fileState.getFilesAtCommit(commit, this.getBaseFiles());
+};
+
+GitEngine.prototype.getWorkingFileValue = function(path) {
+  var entry = fileState.normalizeChangeEntry(this.workingChanges[path]);
+  if (entry && entry.valor !== undefined) {
+    return entry.valor;
+  }
+  return this.getFilesAtCommit(this.getCommitFromRef('HEAD'))[path];
+};
+
+GitEngine.prototype.getWorkingFileStatus = function(path) {
+  var entry = fileState.normalizeChangeEntry(this.workingChanges[path]);
+  return entry ? entry.estado : null;
+};
+
+GitEngine.prototype.getPromptState = function() {
+  var branchName = this.getDetachedHead()
+    ? ((this.pendingOperation && this.pendingOperation.originalBranch) || 'HEAD')
+    : this.resolveNameNoPrefix('HEAD');
+  if (!this.pendingOperation) {
+    return branchName;
+  }
+  var labelMap = {
+    merge: 'MERGING',
+    rebase: 'REBASING',
+    'cherry-pick': 'CHERRY-PICKING',
+    revert: 'REVERTING',
+  };
+  var suffix = labelMap[this.pendingOperation.type] || this.pendingOperation.type.toUpperCase();
+  return branchName + '|' + suffix;
+};
+
 GitEngine.prototype.getChangesWithStatus = function(status) {
   return Object.keys(this.workingChanges).filter(function(path) {
-    return this.workingChanges[path] === status;
+    return this.getWorkingFileStatus(path) === status;
   }, this);
 };
 
@@ -3109,21 +3636,69 @@ GitEngine.prototype.getStagedChanges = function() {
   return this.getChangesWithStatus('staged');
 };
 
+GitEngine.prototype.getConflictedChanges = function() {
+  return this.getChangesWithStatus('conflicto');
+};
+
 GitEngine.prototype.hasStagedChanges = function() {
   return this.getStagedChanges().length > 0;
 };
 
-// stage the given paths, or (when paths is empty) everything modified
+GitEngine.prototype.hasConflicts = function() {
+  return this.getConflictedChanges().length > 0;
+};
+
+GitEngine.prototype.editFile = function(path, newValue) {
+  if (!this.isFileContentMode()) {
+    throw new CommandResult({
+      msg: intl.str('git-error-staging')
+    });
+  }
+  var headFiles = this.getFilesAtCommit(this.getCommitFromRef('HEAD'));
+  var curEntry = fileState.normalizeChangeEntry(this.workingChanges[path]);
+  var val = String(newValue);
+  if (curEntry && curEntry.estado === 'conflicto') {
+    this.workingChanges[path] = { estado: 'conflicto', valor: val };
+    return;
+  }
+  if (headFiles[path] === val && (!curEntry || curEntry.estado === 'modified')) {
+    delete this.workingChanges[path];
+    return;
+  }
+  this.workingChanges[path] = {
+    estado: 'modified',
+    valor: val,
+    untracked: headFiles[path] === undefined,
+  };
+};
+
+// stage the given paths, or (when paths is empty) everything modified/conflicted
 GitEngine.prototype.addFiles = function(paths) {
   var toStage;
   if (!paths || !paths.length) {
-    toStage = this.getUnstagedChanges();
+    toStage = this.getUnstagedChanges().concat(this.getConflictedChanges());
   } else {
+    for (var i = 0; i < paths.length; i++) {
+      if (this.workingChanges[paths[i]] === undefined) {
+        throw new GitError({
+          msg: "fatal: pathspec '" + paths[i] + "' did not match any files"
+        });
+      }
+    }
     toStage = paths;
   }
   toStage.forEach(function(path) {
-    // only stage things git actually knows about
-    if (this.workingChanges[path] !== undefined) {
+    var existing = this.workingChanges[path];
+    if (existing === undefined) {
+      return;
+    }
+    if (typeof existing === 'object' && existing !== null) {
+      this.workingChanges[path] = {
+        estado: 'staged',
+        valor: existing.valor,
+        untracked: false,
+      };
+    } else {
       this.workingChanges[path] = 'staged';
     }
   }, this);
@@ -3134,19 +3709,21 @@ GitEngine.prototype.restoreFiles = function(paths, options) {
   options = options || {};
   var targets = (paths && paths.length) ? paths : Object.keys(this.workingChanges);
   targets.forEach(function(path) {
-    if (this.workingChanges[path] === undefined) {
+    var existing = this.workingChanges[path];
+    if (existing === undefined) {
       return;
     }
+    var status = this.getWorkingFileStatus(path);
     if (options.staged) {
-      // move staged changes back to the working directory
-      if (this.workingChanges[path] === 'staged') {
-        this.workingChanges[path] = 'modified';
+      if (status === 'staged') {
+        if (typeof existing === 'object' && existing !== null) {
+          this.workingChanges[path] = { estado: 'modified', valor: existing.valor };
+        } else {
+          this.workingChanges[path] = 'modified';
+        }
       }
-    } else {
-      // discard the working-directory change entirely
-      if (this.workingChanges[path] === 'modified') {
-        delete this.workingChanges[path];
-      }
+    } else if (status === 'modified') {
+      delete this.workingChanges[path];
     }
   }, this);
 };
@@ -3154,10 +3731,265 @@ GitEngine.prototype.restoreFiles = function(paths, options) {
 // drop the staged entries after they have been committed
 GitEngine.prototype.clearStagedChanges = function() {
   Object.keys(this.workingChanges).forEach(function(path) {
-    if (this.workingChanges[path] === 'staged') {
+    if (this.getWorkingFileStatus(path) === 'staged') {
       delete this.workingChanges[path];
     }
   }, this);
+};
+
+GitEngine.prototype.collectStagedCambios = function() {
+  var cambios = {};
+  this.getStagedChanges().forEach(function(path) {
+    var entry = fileState.normalizeChangeEntry(this.workingChanges[path]);
+    if (entry && entry.valor !== undefined) {
+      cambios[path] = entry.valor;
+    }
+  }, this);
+  return cambios;
+};
+
+GitEngine.prototype.diff = function(options) {
+  options = options || {};
+  if (!this.isFileContentMode()) {
+    throw new CommandResult({ msg: '' });
+  }
+  var headFiles = this.getFilesAtCommit(this.getCommitFromRef('HEAD'));
+  var paths = options.staged ? this.getStagedChanges() : this.getUnstagedChanges().concat(this.getConflictedChanges());
+  if (!paths.length) {
+    throw new CommandResult({ msg: '' });
+  }
+  var chunks = paths.sort().map(function(path) {
+    var oldVal = headFiles[path];
+    var newVal = this.getWorkingFileValue(path);
+    return fileState.formatDiff(path, oldVal, newVal);
+  }, this);
+  throw new CommandResult({ msg: chunks.join('\n\n') });
+};
+
+GitEngine.prototype.applyThreeWayMerge = function(baseCommit, oursCommit, theirsCommit, label) {
+  var baseFiles = this.getFilesAtCommit(baseCommit);
+  var oursFiles = this.getFilesAtCommit(oursCommit);
+  var theirsFiles = this.getFilesAtCommit(theirsCommit);
+  return fileState.computeThreeWayMerge(baseFiles, oursFiles, theirsFiles, label);
+};
+
+GitEngine.prototype.writeConflictState = function(mergeResult) {
+  var self = this;
+  Object.keys(mergeResult.changes).forEach(function(path) {
+    var val = mergeResult.changes[path];
+    if (val !== null && val !== undefined) {
+      self.workingChanges[path] = { estado: 'staged', valor: val };
+    }
+  });
+  Object.keys(mergeResult.conflicts).forEach(function(path) {
+    self.workingChanges[path] = {
+      estado: 'conflicto',
+      valor: mergeResult.conflicts[path].marker,
+    };
+  });
+};
+
+GitEngine.prototype.assertNoPendingOperation = function(cmdName) {
+  if (!this.pendingOperation) {
+    return;
+  }
+  if (this.hasConflicts()) {
+    throw new GitError({
+      msg: 'error: ' + cmdName + ' is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use "git add <file>"\nhint: as appropriate to mark resolution and make a commit.'
+    });
+  }
+  throw new GitError({
+    msg: 'fatal: You have not concluded your ' + this.pendingOperation.type + '.'
+  });
+};
+
+GitEngine.prototype.abortPendingOperation = function(expectedType) {
+  if (!this.pendingOperation) {
+    throw new GitError({
+      msg: 'fatal: There is no ' + (expectedType || 'operation') + ' to abort.'
+    });
+  }
+  if (expectedType && this.pendingOperation.type !== expectedType) {
+    throw new GitError({
+      msg: 'fatal: There is no ' + expectedType + ' to abort.'
+    });
+  }
+  var prevTree = this.pendingOperation.prevTree;
+  this.pendingOperation = null;
+  if (prevTree) {
+    this.loadTree(prevTree);
+  } else {
+    Object.keys(this.workingChanges).forEach(function(path) {
+      var st = this.getWorkingFileStatus(path);
+      if (st === 'conflicto' || st === 'staged') {
+        delete this.workingChanges[path];
+      }
+    }, this);
+  }
+};
+
+GitEngine.prototype.resetMerge = function() {
+  if (this.pendingOperation) {
+    this.abortPendingOperation();
+    return;
+  }
+  Object.keys(this.workingChanges).forEach(function(path) {
+    var st = this.getWorkingFileStatus(path);
+    if (st === 'conflicto' || st === 'staged') {
+      delete this.workingChanges[path];
+    }
+  }, this);
+};
+
+GitEngine.prototype.continuePendingOperation = function(expectedType) {
+  if (!this.pendingOperation || this.pendingOperation.type !== expectedType) {
+    throw new GitError({
+      msg: 'fatal: No ' + expectedType + ' in progress.'
+    });
+  }
+  if (this.hasConflicts()) {
+    throw new GitError({
+      msg: 'error: you must edit all merge conflicts and then mark them as resolved using git add'
+    });
+  }
+  var op = this.pendingOperation;
+  var cambios = this.collectStagedCambios();
+  var changedFiles = Object.keys(cambios).sort();
+  var base = this.getCommitFromRef('HEAD');
+
+  if (expectedType === 'merge') {
+    var targetCommit = this.refs[op.targetCommitId];
+    var mergeCommit = this.makeCommit([base, targetCommit], null, {
+      commitMessage: 'Merge ' + op.target,
+      changedFiles: changedFiles.length ? changedFiles : undefined,
+      cambios: changedFiles.length ? cambios : undefined,
+    });
+    this.setTargetLocation('HEAD', mergeCommit);
+    this.clearStagedChanges();
+    this.pendingOperation = null;
+    return mergeCommit;
+  }
+
+  var stepCommit = this.makeCommit([base], op.currentNewId || null, {
+    commitMessage: op.currentMsg || ('Resolved ' + expectedType),
+    changedFiles: changedFiles.length ? changedFiles : undefined,
+    cambios: changedFiles.length ? cambios : undefined,
+  });
+  this.setTargetLocation('HEAD', stepCommit);
+  this.clearStagedChanges();
+
+  var remaining = (op.remainingCommitIds || []).slice();
+  while (remaining.length) {
+    var nextId = remaining.shift();
+    var nextCommit = this.refs[nextId];
+    if (!nextCommit) {
+      continue;
+    }
+    var nextParent = (nextCommit.get('parents') || [])[0] || this.rootCommit;
+    var res = expectedType === 'revert'
+      ? this.applyThreeWayMerge(nextCommit, stepCommit, nextParent, nextId)
+      : this.applyThreeWayMerge(nextParent, stepCommit, nextCommit, nextId);
+    if (res.hasConflicts) {
+      this.writeConflictState(res);
+      this.pendingOperation = Object.assign({}, op, {
+        remainingCommitIds: remaining,
+        currentNewId: this.rebaseAltID(nextId),
+        currentMsg: nextCommit.get('commitMessage'),
+      });
+      throw new GitError({
+        msg: 'CONFLICT (content): Merge conflict in ' + Object.keys(res.conflicts).join(', ')
+      });
+    }
+    var nextChanged = Object.keys(res.changes).sort();
+    stepCommit = this.makeCommit([stepCommit], this.rebaseAltID(nextId), {
+      commitMessage: nextCommit.get('commitMessage'),
+      changedFiles: nextChanged.length ? nextChanged : undefined,
+      cambios: nextChanged.length ? res.changes : undefined,
+    });
+    this.setTargetLocation('HEAD', stepCommit);
+  }
+
+  if (expectedType === 'rebase' && op.originalBranch && this.refs[op.originalBranch]) {
+    this.setTargetLocation(this.refs[op.originalBranch], stepCommit);
+    this.HEAD.set('target', this.refs[op.originalBranch]);
+  }
+  this.pendingOperation = null;
+  return stepCommit;
+};
+
+GitEngine.prototype.stashPush = function(options) {
+  options = options || {};
+  this.assertNoPendingOperation('stash');
+  var keys = Object.keys(this.workingChanges).filter(function(path) {
+    var entry = fileState.normalizeChangeEntry(this.workingChanges[path]);
+    if (!entry) {
+      return false;
+    }
+    if (entry.untracked && !options.includeUntracked) {
+      return false;
+    }
+    return entry.estado === 'modified' || entry.estado === 'staged';
+  }, this);
+  if (!keys.length) {
+    throw new CommandResult({ msg: 'No local changes to save' });
+  }
+  var cambios = {};
+  keys.forEach(function(path) {
+    cambios[path] = this.getWorkingFileValue(path);
+    delete this.workingChanges[path];
+  }, this);
+  var branch = this.getDetachedHead() ? 'HEAD' : this.resolveNameNoPrefix('HEAD');
+  var msg = options.message || ('WIP on ' + branch + ': ' + this.getCommitFromRef('HEAD').get('id'));
+  this.stashStack.unshift({
+    message: msg,
+    cambios: cambios,
+    baseCommitId: this.getCommitFromRef('HEAD').get('id'),
+  });
+};
+
+GitEngine.prototype.stashList = function() {
+  if (!this.stashStack.length) {
+    throw new CommandResult({ msg: '' });
+  }
+  var lines = this.stashStack.map(function(entry, idx) {
+    return 'stash@{' + idx + '}: ' + entry.message;
+  });
+  throw new CommandResult({ msg: lines.join('\n') });
+};
+
+GitEngine.prototype.stashApply = function(options) {
+  options = options || {};
+  if (!this.stashStack.length) {
+    throw new GitError({ msg: 'No stash entries found.' });
+  }
+  var entry = this.stashStack[0];
+  var baseCommit = this.refs[entry.baseCommitId] || this.getCommitFromRef('HEAD');
+  var baseFiles = this.getFilesAtCommit(baseCommit);
+  var oursFiles = this.getFilesAtCommit(this.getCommitFromRef('HEAD'));
+  var theirsFiles = Object.assign({}, baseFiles, entry.cambios);
+
+  var mergeResult = fileState.computeThreeWayMerge(baseFiles, oursFiles, theirsFiles, 'Stashed changes');
+  if (mergeResult.hasConflicts) {
+    this.writeConflictState(mergeResult);
+    // Keep stash entry intact on conflict even for `stash pop`!
+    throw new GitError({
+      msg: 'CONFLICT (content): Merge conflict in ' + Object.keys(mergeResult.conflicts).join(', ') +
+        '\nThe stash entry is kept in case you need it again.'
+    });
+  }
+  Object.keys(entry.cambios).forEach(function(path) {
+    this.workingChanges[path] = { estado: 'modified', valor: entry.cambios[path] };
+  }, this);
+  if (options.pop) {
+    this.stashStack.shift();
+  }
+};
+
+GitEngine.prototype.stashDrop = function() {
+  if (!this.stashStack.length) {
+    throw new GitError({ msg: 'No stash entries found.' });
+  }
+  this.stashStack.shift();
 };
 
 // build an authentic-looking `git status` for the modern (engaged) levels
@@ -3173,10 +4005,23 @@ GitEngine.prototype.getStatusMsg = function() {
 
   var staged = this.getStagedChanges();
   var unstaged = this.getUnstagedChanges();
+  var conflicted = this.getConflictedChanges();
   // real git indents its "(use ...)" hint lines a couple spaces; use &nbsp;
   // so the indentation survives HTML rendering (regular spaces collapse)
   var HINT = '&nbsp;&nbsp;';
 
+  if (this.pendingOperation) {
+    lines.push('');
+    lines.push('Operation in progress: ' + this.pendingOperation.type.toUpperCase());
+  }
+  if (conflicted.length) {
+    lines.push('');
+    lines.push('Unmerged paths:');
+    lines.push(HINT + '(fix conflicts and run "git add <file>...")');
+    conflicted.forEach(function(path) {
+      lines.push(TAB + 'both modified:   ' + path);
+    });
+  }
   if (staged.length) {
     lines.push('');
     lines.push(intl.str('git-status-staged-header'));
@@ -3195,9 +4040,9 @@ GitEngine.prototype.getStatusMsg = function() {
     });
   }
 
-  if (!staged.length && !unstaged.length) {
+  if (!staged.length && !unstaged.length && !conflicted.length) {
     lines.push(intl.str('git-status-clean'));
-  } else if (!staged.length) {
+  } else if (!staged.length && !conflicted.length) {
     // only unstaged changes -- git prints this reminder at the end
     lines.push('');
     lines.push('no changes added to commit (use "git add" and/or "git commit -a")');
@@ -3256,13 +4101,61 @@ GitEngine.prototype.revlist = function(refs) {
   });
 };
 
-GitEngine.prototype.log = function(refs) {
-  var range = new RevisionRange(this, refs);
-
-  // now go through and collect logs
-  var bigLogStr = range.formatRevisions(function(c) {
+GitEngine.prototype.log = function(refs, options) {
+  options = options || {};
+  var formatCommit = function(c) {
+    if (options.oneline) {
+      var prefix = options.graph ? '* ' : '';
+      var msg = String(c.get('commitMessage') || '').split('\n')[0];
+      return prefix + c.id + (msg ? ' ' + msg : '') + '\n';
+    }
     return c.getLogEntry();
-  });
+  };
+
+  var bigLogStr;
+  if (options.all) {
+    var allRefs = [];
+    this.branchCollection.each(function(branch) {
+      allRefs.push(branch.get('id'));
+    });
+    this.tagCollection.each(function(tag) {
+      allRefs.push(tag.get('id'));
+    });
+    allRefs.push('HEAD');
+    var seen = {};
+    var commits = [];
+    allRefs.forEach(function(ref) {
+      var upstream = Graph.getUpstreamSet(this, ref);
+      Object.keys(upstream).forEach(function(id) {
+        if (!seen[id] && this.refs[id]) {
+          seen[id] = true;
+          commits.push(this.refs[id]);
+        }
+      }, this);
+    }, this);
+    var orderMap = {};
+    this.commitCollection.toArray().forEach(function(c, idx) {
+      orderMap[c.get('id')] = idx;
+    });
+    commits.sort(function(a, b) {
+      var da = a.get('depth') || 0;
+      var db = b.get('depth') || 0;
+      if (db !== da) {
+        return db - da;
+      }
+      return (orderMap[b.get('id')] || 0) - (orderMap[a.get('id')] || 0);
+    });
+    var sep = options.oneline ? '<br/>' : '';
+    bigLogStr = commits.map(function(c) {
+      return formatCommit(c).replace(/\n$/, '');
+    }).join(sep || '<br/>');
+  } else {
+    var range = new RevisionRange(this, refs);
+    bigLogStr = range.formatRevisions(formatCommit);
+    if (options.oneline) {
+      bigLogStr = bigLogStr.replace(/\n/g, '<br/>');
+    }
+  }
 
   throw new CommandResult({
     msg: bigLogStr

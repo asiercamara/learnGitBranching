@@ -15,6 +15,7 @@
     "pretest": "node scripts/generate.js",
     "build": "bun run test && vite build --base=/learnGitBranching/ && node scripts/postbuild.js",
     "build:fast": "bun run generate && vite build --base=/learnGitBranching/ && node scripts/postbuild.js",
+    "build:incrustado": "bun run generate && vite build --base=./ && node scripts/postbuild.js",
     "dev": "vite --port 5174 --base /learnGitBranching/",
     "test": "jasmine",
     "test:coverage": "nyc jasmine",

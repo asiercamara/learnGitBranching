@@ -48,7 +48,8 @@ var sandboxCommandDescriptions = {
   'objective': 'Show the objective of the current level',
   'start dialog': 'Replay the intro dialog of the current level',
   'help level': 'Show help for the current level',
-  'help builder': 'Show help for the level builder'
+  'help builder': 'Show help for the level builder',
+  'editar': 'Edit a file in practices with file content (`editar <archivo>`)'
 };
 
 // Keep the certificate command as a local preview affordance without making
@@ -274,7 +275,8 @@ var regexMap = {
   'undo': /^undo($|\s)/,
   'share permalink': /^share( +permalink)?$/,
   'save': /^save($|\s)/,
-  'load': /^load($|\s)/
+  'load': /^load($|\s)/,
+  'editar': /^editar\s+(\S+)$/
 };
 
 if (util.isBrowser() && isCertificatePreviewEnabled(window.location)) {

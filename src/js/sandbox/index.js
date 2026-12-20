@@ -3,6 +3,7 @@ var { createEvents } = require('../util/eventEmitter');
 
 var util = require('../util');
 var intl = require('../intl');
+var embed = require('../util/embed');
 var appLoading = require('../util/appLoading');
 var Main = require('../app');
 var Errors = require('../util/errors');
@@ -108,15 +109,26 @@ class Sandbox {
   }
 
   getDefaultVisEl() {
+    if (embed.isEmbedded()) {
+      return document.getElementById('mainVisCanvas') || $('#mainVisSpace')[0];
+    }
     return $('#mainVisSpace')[0];
   }
 
-  getAnimationTime() { return 700 * 1.5; }
+  getAnimationTime() { return embed.getAnimationTime(700 * 1.5); }
 
   initVisualization(options) {
-    this.mainVis = new Visualization({
-      el: options.el || this.getDefaultVisEl()
-    });
+    var embedded = embed.isEmbedded();
+    var el = options.el || this.getDefaultVisEl();
+    var visOptions = {
+      el: el,
+      treeString: options.treeString
+    };
+    if (embedded && !options.el) {
+      visOptions.containerElement = el;
+      visOptions.smallCanvas = true;
+    }
+    this.mainVis = new Visualization(visOptions);
   }
 
   initUndoStack(options) {
@@ -215,16 +227,97 @@ class Sandbox {
     }, this.mainVis.getAnimationTime());
   }
 
-  commandSubmitted(value) {
-    // allow other things to see this command (aka command history on terminal)
-    Main.getEvents().trigger('commandSubmittedPassive', value);
+  emitEmbeddedOrder(command) {
+    if (!embed.isEmbedded() || !command || command.get('silent')) {
+      return;
+    }
+    var errObj = command.get('error');
+    var errorMsg = null;
+    if (errObj && !(errObj instanceof Errors.CommandResult) && !(errObj instanceof Errors.Warning)) {
+      errorMsg = (typeof errObj.get === 'function' ? errObj.get('msg') : null) || String(errObj);
+    }
+    var arbol = null;
+    if (this.mainVis && this.mainVis.gitEngine && this.mainVis.gitEngine.exportTree) {
+      try {
+        arbol = this.mainVis.gitEngine.exportTree();
+      } catch (e) {
+        arbol = null;
+      }
+    }
+    embed.postToParent({
+      tipo: 'lgb:orden',
+      orden: command.get('rawStr'),
+      error: errorMsg,
+      arbol: arbol,
+      resuelto: Boolean(this.solved)
+    });
+  }
 
-    util.splitTextCommand(value, function(command) {
-      this.commandCollection.add(new Command({
-        rawStr: command,
-        parseWaterfall: this.parseWaterfall
-      }));
+  commandSubmitted(value, options) {
+    options = options || {};
+    var isSilent = Boolean(options.silent);
+    var isTeam = Boolean(options.isTeam);
+    var parseWaterfall = options.parseWaterfall || this.parseWaterfall;
+
+    // allow other things to see this command (aka command history on terminal)
+    if (!isSilent) {
+      Main.getEvents().trigger('commandSubmittedPassive', value);
+    }
+
+    util.splitTextCommand(value, function(rawCommand) {
+      var cmd = new Command({
+        rawStr: rawCommand,
+        parseWaterfall: parseWaterfall
+      });
+      if (isSilent) {
+        cmd.set('silent', true);
+      }
+      if (isTeam) {
+        cmd.set('isTeam', true);
+      }
+
+      if (!isSilent && embed.isEmbedded()) {
+        var self = this;
+        var hasImmediateError = Boolean(cmd.get('error'));
+        var isImmediateResult = cmd.get('status') === 'finished' || cmd.get('status') === 'error';
+        if (hasImmediateError || isImmediateResult) {
+          setTimeout(function() {
+            self.emitEmbeddedOrder(cmd);
+          }, 0);
+        } else {
+          cmd._onEmbeddedDone = function(finishedCmd) {
+            self.emitEmbeddedOrder(finishedCmd);
+          };
+        }
+      }
+
+      if (isSilent) {
+        // Queue silently without rendering in CommandHistoryView.
+        var commandUI = Main.getCommandUI();
+        if (commandUI && commandUI.commandBuffer && !cmd.get('error')) {
+          commandUI.commandBuffer.addCommand(cmd);
+        }
+      } else {
+        this.commandCollection.add(cmd);
+      }
     }, this);
+  }
+
+  resetSilent() {
+    this.undoStack = [];
+    this.mainVis.reset();
+    if (this.commandCollection && this.commandCollection.reset) {
+      this.commandCollection.reset([]);
+    }
+    Main.getEvents().trigger('clearOldCommands');
+  }
+
+  undoSilent() {
+    var toRestore = this.undoStack.pop();
+    if (!toRestore) {
+      return;
+    }
+    this.mainVis.reset(toRestore);
   }
 
   startLevel(command, deferred) {
@@ -323,7 +416,13 @@ class Sandbox {
 
   showLevels(command, deferred) {
     var whenClosed = createDeferred();
-    Main.getLevelDropdown().show(whenClosed, command);
+    var levelDropdown = Main.getLevelDropdown();
+    if (!levelDropdown) {
+      command.addWarning('Esa orden no está disponible en esta práctica.');
+      command.finishWith(deferred);
+      return;
+    }
+    levelDropdown.show(whenClosed, command);
     whenClosed.promise.then(function() {
       command.finishWith(deferred);
     });
@@ -430,6 +529,30 @@ class Sandbox {
     command.finishWith(deferred);
   }
 
+  editFileCommand(command, deferred) {
+    var regexResults = command.get('regexResults') || [];
+    var filename = regexResults[1];
+    var engine = this.mainVis && this.mainVis.gitEngine;
+    if (!engine || !engine.isFileContentMode()) {
+      command.set('error', new Errors.CommandResult({
+        msg: intl.str('git-error-staging')
+      }));
+      command.finishWith(deferred);
+      return;
+    }
+    var currentVal = engine.getWorkingFileValue(filename);
+    var fileEditorModal = require('../views/fileEditorModal');
+    fileEditorModal.openFileEditor(filename, currentVal).then(function(newVal) {
+      if (newVal !== null && newVal !== undefined) {
+        engine.editFile(filename, newVal);
+        if (this.mainVis.gitVisuals && this.mainVis.gitVisuals.visStagingArea) {
+          this.mainVis.gitVisuals.visStagingArea.refresh();
+        }
+      }
+      command.finishWith(deferred);
+    }.bind(this));
+  }
+
   processSandboxCommand(command, deferred) {
     // I'm tempted to do cancel case conversion, but there are
     // some exceptions to the rule
@@ -456,6 +579,7 @@ class Sandbox {
       'certificate': this.showCertificate,
       'save': this.saveProgress,
       'load': this.loadProgress,
+      'editar': this.editFileCommand,
     };
 
     var method = commandMap[command.get('method')];
@@ -496,6 +620,9 @@ class Sandbox {
         command: command
       });
       this.hide();
+      if (embed.isEmbedded() && this.mainVis && this.mainVis.paper && this.mainVis.paper.canvas) {
+        $(this.mainVis.paper.canvas).hide();
+      }
 
       whenLevelOpen.promise.then(function() {
         command.finishWith(deferred);

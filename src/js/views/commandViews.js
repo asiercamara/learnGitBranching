@@ -23,10 +23,11 @@ function getOptionMap() {
 function getScenarioCompletionState() {
   var sandbox = Main.getSandbox ? Main.getSandbox() : null;
   var active = (sandbox && sandbox.currentLevel) ? sandbox.currentLevel : sandbox;
-  var disabledMap = (active && active.level && active.level.disabledMap) || null;
+  var level = (active && active.level) || null;
+  var disabledMap = (level && level.disabledMap) || null;
   var gitEngine = (active && active.mainVis && active.mainVis.gitEngine) ? active.mainVis.gitEngine : null;
   if (!gitEngine) {
-    return { disabledMap, context: {} };
+    return { disabledMap, level, context: {} };
   }
 
   var branches = gitEngine.getBranches ? gitEngine.getBranches().map(b => b.id) : [];
@@ -42,6 +43,7 @@ function getScenarioCompletionState() {
 
   return {
     disabledMap,
+    level,
     context: { branches, tags, commits, unstaged, staged },
   };
 }
@@ -288,11 +290,12 @@ class CommandPromptView {
   // -- Shadow hint --
 
   _getCompletion(lastCommand) {
-    const { disabledMap, context } = getScenarioCompletionState();
+    const { disabledMap, level, context } = getScenarioCompletionState();
     return getCompletionData(lastCommand, {
       allCommandsSorted,
       optionMap: getOptionMap(),
       disabledMap,
+      level,
       context,
     });
   }

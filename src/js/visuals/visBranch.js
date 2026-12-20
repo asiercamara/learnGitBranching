@@ -222,6 +222,17 @@ class VisBranch extends VisBase {
     }
   }
 
+  isHiddenByLevel() {
+    var levelBlob = this.get('gitVisuals').getLevelBlob() || {};
+    if (levelBlob.sinRamas) {
+      return true;
+    }
+    if (levelBlob.sinSeguimiento && this.getIsRemote() && !this.getIsInOrigin()) {
+      return true;
+    }
+    return false;
+  }
+
   getBranchStackIndex() {
     if (this.get('isHead')) {
       // head is never stacked with other branches
@@ -277,12 +288,26 @@ class VisBranch extends VisBase {
 
   getTextPosition() {
     var pos = this.getCommitPosition();
+    var f = this.get('flip');
+    var baseX = pos.x + f * this.get('offsetX');
+
+    // Keep wide branch labels (up to 30 chars) clear of the commit circle.
+    if (this.get('text') && this.get('text').node) {
+      var textSize = this.getTextSize();
+      var halfBox = textSize.w * 0.5 + this.get('hPad');
+      var minEdge = this.get('arrowOffsetFromCircleX') + this.get('arrowLength') + 10;
+      if (f === 1) {
+        baseX = Math.max(baseX, pos.x + minEdge + halfBox);
+      } else {
+        baseX = Math.min(baseX, pos.x - minEdge - halfBox);
+      }
+    }
 
     // then order yourself accordingly. we use alphabetical sorting
     // so everything is independent
-    var myPos = this.getBranchStackIndex();
+    var myPos = Math.max(0, this.getBranchStackIndex());
     return {
-      x: pos.x + this.get('flip') * this.get('offsetX'),
+      x: baseX,
       y: pos.y + myPos * GRAPHICS.multiBranchY + this.get('offsetY')
     };
   }
@@ -422,6 +447,13 @@ class VisBranch extends VisBase {
       name = '.';
     }
 
+    if (isRemote && typeof document !== 'undefined' &&
+        document.body && document.body.classList &&
+        document.body.classList.contains('incrustado') &&
+        name.indexOf('o/') === 0) {
+      name = 'origin/' + name.slice(2);
+    }
+
     var after = (selected && !this.getIsInOrigin() && !isRemote) ? '*' : '';
     return name + after;
   }
@@ -540,6 +572,9 @@ class VisBranch extends VisBase {
   }
 
   getNonTextOpacity() {
+    if (this.isHiddenByLevel()) {
+      return 0;
+    }
     if (this.get('isHead')) {
       return this.gitEngine.getDetachedHead() ? 1 : 0;
     }
@@ -551,6 +586,9 @@ class VisBranch extends VisBase {
   }
 
   getTextOpacity() {
+    if (this.isHiddenByLevel()) {
+      return 0;
+    }
     if (this.get('isHead')) {
       return this.gitEngine.getDetachedHead() ? 1 : 0;
     }

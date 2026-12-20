@@ -610,8 +610,18 @@ GitVisuals.prototype.calcTagStacks = function() {
 
 GitVisuals.prototype.calcBranchStacks = function() {
   var branches = this.gitEngine.getBranches();
+  var levelBlob = this.getLevelBlob ? this.getLevelBlob() : {};
+  var isOrigin = this.gitEngine.isOrigin && this.gitEngine.isOrigin();
+  var hideAll = Boolean(levelBlob.sinRamas);
+  var hideTracking = Boolean(levelBlob.sinSeguimiento && !isOrigin);
   var map = {};
   branches.forEach(function(branch) {
+    if (hideAll) {
+      return;
+    }
+    if (hideTracking && branch.obj && branch.obj.getIsRemote && branch.obj.getIsRemote()) {
+      return;
+    }
     var thisId = branch.target.get('id');
 
     map[thisId] = map[thisId] || [];
