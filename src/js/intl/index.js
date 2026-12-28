@@ -5,6 +5,7 @@ var _ = require('underscore');
 var enStrings = require('./generated/en_US').strings;
 var generatedLoaders = require('./generated/loaders').loaders;
 var fetchLocale = require('./localeLoader').fetchLocale;
+var getPlaceholders = require('./placeholders').getPlaceholders;
 
 var getDefaultLocale = LocaleStore.getDefaultLocale;
 
@@ -78,6 +79,64 @@ var template = exports.template = function(str, params) {
   return _.template(str, templateSettings)(params);
 };
 
+// Texts sent by the page that embeds us; they win over every locale.
+var customTexts = {};
+
+/**
+ * Replace some of our strings with those of the embedding page (`textos` in
+ * the practice JSON). An entry we could not use safely is skipped, so its
+ * usual string shows instead.
+ * @param {Object} [texts] key -> text
+ */
+exports.setCustomTexts = function(texts) {
+  customTexts = {};
+  if (texts && typeof texts === 'object') {
+    Object.keys(texts).forEach(function(key) {
+      var text = texts[key];
+      var problem = !hasKey(key) ? 'unknown key'
+        : (typeof text !== 'string' || !text.trim()) ? 'not a text'
+        : text.indexOf('<%') !== -1 ? 'template code is not allowed'
+        : String(getPlaceholders(text)) !== String(getPlaceholders(enStrings[key]))
+          ? 'expected placeholders: ' + (getPlaceholders(enStrings[key]).join(', ') || 'none')
+        : null;
+      if (problem) {
+        console.warn('Ignoring custom text "' + key + '": ' + problem);
+        return;
+      }
+      customTexts[key] = text;
+    });
+  }
+  // repaint what is already on screen
+  LocaleStore.emit(AppConstants.CHANGE_EVENT);
+};
+
+// the raw string str() would use for this key, before filling in params
+var activeValue = function(key) {
+  if (Object.prototype.hasOwnProperty.call(customTexts, key)) {
+    return customTexts[key];
+  }
+  var locale = LocaleStore.getLocale();
+  return stringFor(key, locale) ||
+    stringFor(key, fallbackMap[locale]) ||
+    stringFor(key, getDefaultLocale());
+};
+
+/**
+ * Whether `text` is what str(key, ...) produces in the active locale, with
+ * any params. Lets code recognize a message without depending on its language.
+ */
+exports.isMessage = function(key, text) {
+  var value = hasKey(key) && activeValue(key);
+  if (!value) {
+    return false;
+  }
+  var pattern = value.split(templateSettings.interpolate).map(function(piece, i) {
+    // split() leaves the captured param names in the odd positions
+    return i % 2 ? '[\\s\\S]*' : piece.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }).join('');
+  return new RegExp('^' + pattern + '$').test(text);
+};
+
 var str = exports.str = function(key, params) {
   params = params || {};
   // this function takes a key like "error-branch-delete"
@@ -101,12 +160,7 @@ var str = exports.str = function(key, params) {
   // make sure the requested locale eventually makes it into memory
   loadLocale(locale);
 
-  var value = stringFor(key, locale);
-  if (!value) {
-    // try falling back to another locale if in the map
-    locale = fallbackMap[locale] || getDefaultLocale();
-    value = stringFor(key, locale);
-  }
+  var value = activeValue(key);
 
   if (!value) {
     if (key !== 'error-untranslated') {

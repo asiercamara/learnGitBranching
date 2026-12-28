@@ -438,7 +438,7 @@ class Sandbox {
     var whenClosed = createDeferred();
     var levelDropdown = Main.getLevelDropdown();
     if (!levelDropdown) {
-      command.addWarning('Esa orden no está disponible en esta práctica.');
+      command.addWarning(intl.str('command-unavailable-practice'));
       command.finishWith(deferred);
       return;
     }
@@ -620,6 +620,7 @@ class Sandbox {
       'certificate': this.showCertificate,
       'save': this.saveProgress,
       'load': this.loadProgress,
+      'edit': this.editFileCommand,
       'editar': this.editFileCommand,
     };
 

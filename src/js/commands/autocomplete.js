@@ -1,3 +1,5 @@
+const intl = require('../intl');
+
 // Pure autocomplete and syntax-hint helper for CommandPromptView.
 // Keeps ref/flag/syntax logic decoupled from the DOM so it is easy to test.
 
@@ -36,60 +38,60 @@ function isCommandHiddenByLevel(fullCmd, level) {
 
 // Shown in #shadow after `git <cmd> ` (never inserted on Tab or Enter).
 const SYNTAX_HINTS = {
-  commit: '[-a] [-m "mensaje"] [--amend]',
+  commit: '[-a] [-m "{message}"] [--amend]',
   'cherry-pick': '<commit>...',
-  branch: '<nombre> | -d <rama> | -m <actual> <nueva>',
-  switch: '[-c <nueva-rama>] [--no-track] [-d] <rama | commit>',
-  checkout: '[-b <nueva-rama>] <rama | commit>',
-  merge: '[--ff-only | --no-ff | --squash] <rama>',
-  rebase: '[-i] [--onto <nueva-base>] <base> [<rama>]',
+  branch: '<{name}> | -d <{branch}> | -m <{current}> <{new}>',
+  switch: '[-c <{new-branch}>] [--no-track] [-d] <{branch} | commit>',
+  checkout: '[-b <{new-branch}>] <{branch} | commit>',
+  merge: '[--ff-only | --no-ff | --squash] <{branch}>',
+  rebase: '[-i] [--onto <{new-base}>] <base> [<{branch}>]',
   reset: '[--hard] <commit | ref>',
   revert: '[-m 1] <commit>...',
-  tag: '[-a] [-m "mensaje"] <nombre> [<commit>] | -d <tag>',
+  tag: '[-a] [-m "{message}"] <{name}> [<commit>] | -d <tag>',
   describe: '<commit | ref>',
   show: '<commit | ref>',
   log: '[--oneline] [--graph] [--all] [<commit | ref>]',
   'rev-list': '<commit | ref>',
-  add: '<archivo> | -A | -u',
-  restore: '[--staged] <archivo | .>',
-  fetch: '[-p] [origin] [<origen>:<destino>]',
-  pull: '[--ff-only | --no-rebase | --rebase] [origin] [<origen>:<destino>]',
-  push: '[-u] [--force-with-lease | --force] [--tags] [origin] [<origen>:<destino>]',
+  add: '<{file}> | -A | -u',
+  restore: '[--staged] <{file} | .>',
+  fetch: '[-p] [origin] [<{source}>:<{destination}>]',
+  pull: '[--ff-only | --no-rebase | --rebase] [origin] [<{source}>:<{destination}>]',
+  push: '[-u] [--force-with-lease | --force] [--tags] [origin] [<{source}>:<{destination}>]',
   clone: '[<url>]',
-  mergeMR: '[--delete-after-merge] <origen> <destino>',
-  fakeTeamwork: '[rama] [cantidad]',
+  mergeMR: '[--delete-after-merge] <{source}> <{destination}>',
+  fakeTeamwork: '[{branch}] [{count}]',
   remote: '[-v]',
 };
 
 // More specific syntax hints when the user just typed a flag expecting a value.
 const FLAG_VALUE_HINTS = {
   commit: {
-    '-m': '"mensaje"',
-    '--message': '"mensaje"',
+    '-m': '"{message}"',
+    '--message': '"{message}"',
   },
   switch: {
-    '-c': '<nueva-rama>',
-    '--create': '<nueva-rama>',
-    '-C': '<nueva-rama>',
-    '--force-create': '<nueva-rama>',
+    '-c': '<{new-branch}>',
+    '--create': '<{new-branch}>',
+    '-C': '<{new-branch}>',
+    '--force-create': '<{new-branch}>',
     '-d': '<commit | tag>',
     '--detach': '<commit | tag>',
   },
   checkout: {
-    '-b': '<nueva-rama>',
-    '-B': '<nueva-rama>',
+    '-b': '<{new-branch}>',
+    '-B': '<{new-branch}>',
   },
   branch: {
-    '-d': '<rama>',
-    '-D': '<rama>',
-    '--delete': '<rama>',
-    '-f': '<rama> <commit>',
-    '--force': '<rama> <commit>',
-    '-m': '<actual> <nueva>',
-    '-M': '<actual> <nueva>',
-    '--move': '<actual> <nueva>',
-    '-u': 'o/<rama> [<rama-local>]',
-    '--set-upstream-to': 'o/<rama> [<rama-local>]',
+    '-d': '<{branch}>',
+    '-D': '<{branch}>',
+    '--delete': '<{branch}>',
+    '-f': '<{branch}> <commit>',
+    '--force': '<{branch}> <commit>',
+    '-m': '<{current}> <{new}>',
+    '-M': '<{current}> <{new}>',
+    '--move': '<{current}> <{new}>',
+    '-u': 'o/<{branch}> [<{local-branch}>]',
+    '--set-upstream-to': 'o/<{branch}> [<{local-branch}>]',
     '--contains': '<commit>',
   },
   tag: {
@@ -97,27 +99,36 @@ const FLAG_VALUE_HINTS = {
     '--delete': '<tag>',
     '-a': '<tag>',
     '--annotate': '<tag>',
-    '-m': '"mensaje"',
-    '--message': '"mensaje"',
+    '-m': '"{message}"',
+    '--message': '"{message}"',
   },
   revert: {
     '-m': '1 <commit>',
     '--mainline': '1 <commit>',
   },
   rebase: {
-    '--onto': '<nueva-base> <desde> [<rama>]',
+    '--onto': '<{new-base}> <{from}> [<{branch}>]',
   },
   restore: {
-    '--staged': '<archivo | .>',
-    '-S': '<archivo | .>',
+    '--staged': '<{file} | .>',
+    '-S': '<{file} | .>',
   },
   push: {
-    '-d': 'origin <rama>',
-    '--delete': 'origin <rama>',
-    '-u': 'origin <rama>',
-    '--set-upstream': 'origin <rama>',
+    '-d': 'origin <{branch}>',
+    '--delete': 'origin <{branch}>',
+    '-u': 'origin <{branch}>',
+    '--set-upstream': 'origin <{branch}>',
   },
 };
+
+const WORD_KEY_PREFIX = 'syntax-word-';
+
+// Fills in the placeholder words of a hint in the active language.
+function localizeHint(hint) {
+  return (hint || '').replace(/\{([a-z-]+)\}/g, function(_, word) {
+    return intl.str(WORD_KEY_PREFIX + word);
+  });
+}
 
 const CREATE_BRANCH_FLAGS = new Set([
   '-c',
@@ -233,13 +244,13 @@ function getCommandForSyntaxBar(lastCommand, optionMap, optionSpecs) {
   return {
     cmd,
     fullName: 'git ' + cmd,
-    syntax: SYNTAX_HINTS[cmd] || '',
+    syntax: localizeHint(SYNTAX_HINTS[cmd]),
     flags: allFlags,
     displayFlags,
     usedFlags,
     prevToken: parsed ? parsed.prevToken : '',
     activeFlagHint: parsed && FLAG_VALUE_HINTS[cmd] && FLAG_VALUE_HINTS[cmd][parsed.prevToken]
-      ? FLAG_VALUE_HINTS[cmd][parsed.prevToken]
+      ? localizeHint(FLAG_VALUE_HINTS[cmd][parsed.prevToken])
       : '',
   };
 }
@@ -415,10 +426,10 @@ function getArgCandidates(parsed, context) {
 function getSyntaxHint(parsed) {
   const flagHints = FLAG_VALUE_HINTS[parsed.cmd];
   if (flagHints && parsed.prevToken && flagHints[parsed.prevToken]) {
-    return flagHints[parsed.prevToken];
+    return localizeHint(flagHints[parsed.prevToken]);
   }
   if (parsed.nonFlagArgs.length === 0 && SYNTAX_HINTS[parsed.cmd]) {
-    return SYNTAX_HINTS[parsed.cmd];
+    return localizeHint(SYNTAX_HINTS[parsed.cmd]);
   }
   return '';
 }

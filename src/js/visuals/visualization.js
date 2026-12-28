@@ -309,6 +309,10 @@ class Visualization {
     if (!this.gitEngine.clonePending) {
       this.fadeTreeIn();
     }
+    if (!this.options.isGoalVis && !this.options.isOriginVis) {
+      // the restored tree may be in or out of a merge; the prompt shows it
+      this.gitEngine.syncPromptSign();
+    }
 
     if (this.originVis) {
       if (treeString) {

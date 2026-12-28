@@ -1,6 +1,8 @@
 // Stable machine-readable classification for `lgb:orden` in embedded mode
 // (`?incrustado=1`). Parent UIs match on `codigo` rather than localized text.
 
+var intl = require('../intl');
+
 var VALID_CODES = {
   'no-soportado': true,
   'comillas': true,
@@ -26,6 +28,54 @@ var VALID_CODES = {
   'nada-que-subir': true,
 };
 
+// Our own messages are translated, so they are recognized by key. Those that
+// quote git are always in English and are matched by text further down.
+var UP_TO_DATE = 'ya-al-dia';
+var CODE_BY_KEY = {
+  'command-unterminated-quote': 'comillas',
+  'git-error-command-not-supported': 'no-soportado',
+  'error-command-currently-not-supported': 'no-soportado',
+  'option-not-supported': 'no-soportado',
+  'git-error-args-few': 'parametros',
+  'git-error-args-many': 'parametros',
+  'git-error-no-general-args': 'parametros',
+  'git-status-nothing-staged': 'nada-que-guardar',
+  'git-error-origin-push-no-ff': 'rechazado',
+  'git-error-origin-fetch-uptodate': UP_TO_DATE,
+  'git-result-uptodate': UP_TO_DATE,
+  'git-error-not-remote-tracking': 'sin-rastreo',
+  'git-error-branch-rename-exists': 'rama-ya-existe',
+  'bad-branch-name': 'rama-no-existe',
+  'git-error-exist': 'rama-no-existe',
+  'git-error-switch-detach': 'rama-no-existe',
+  'git-error-delete-nonexistent': 'rama-no-existe',
+  'git-error-branch-rename-not-branch': 'rama-no-existe',
+  'git-error-branch-bang': 'rama-no-existe',
+  'git-error-not-a-remote-branch': 'rama-no-existe',
+  'git-error-not-a-branch': 'rama-no-existe',
+  // these say "already exists" in English, but not about a branch
+  'git-error-already-exists': null,
+  'git-error-origin-exists': null,
+  'bad-tag-name': null,
+};
+
+// undefined if the text is not one of the messages above
+function classifyFromKey(text, raw) {
+  var key = Object.keys(CODE_BY_KEY).find(function(candidate) {
+    return intl.isMessage(candidate, text);
+  });
+  if (!key) {
+    return undefined;
+  }
+  if (CODE_BY_KEY[key] === UP_TO_DATE && /^git\s+push\b/i.test(raw)) {
+    return 'nada-que-subir';
+  }
+  if (key === 'bad-branch-name' && /^git\s+(switch|checkout)\s+-[cCbB]\b/.test(raw)) {
+    return 'rama-ya-existe';
+  }
+  return CODE_BY_KEY[key];
+}
+
 function getErrorText(errObj) {
   if (!errObj) {
     return null;
@@ -39,12 +89,17 @@ function getErrorText(errObj) {
   return String(errObj);
 }
 
-function classifyFromText(text, rawStr, isError) {
+function classifyFromText(text, rawStr) {
   if (!text) {
     return null;
   }
   var raw = String(rawStr || '').trim();
   var t = String(text);
+
+  var byKey = classifyFromKey(t, raw);
+  if (byKey !== undefined) {
+    return byKey;
+  }
 
   // Quotes & unsupported commands / syntax
   if (/comillas sin cerrar|quote that is never closed/i.test(t)) {
@@ -70,7 +125,7 @@ function classifyFromText(text, rawStr, isError) {
   if (/unmerged files/i.test(t)) {
     return 'archivos-sin-juntar';
   }
-  if (/You have not concluded your |cannot rebase: You have unstaged changes|cannot pull with rebase: You have unstaged changes|not currently on a branch/i.test(t)) {
+  if (/You have not concluded your |cannot (?:rebase|pull with rebase): You|not currently on a branch/i.test(t)) {
     return 'operacion-a-medias';
   }
   if (/There is no .* to abort|No .* in progress/i.test(t)) {
@@ -125,9 +180,15 @@ function classifyFromText(text, rawStr, isError) {
     return 'rama-no-existe';
   }
 
-  // Guard unused parameter lint while clarifying error vs result fallback
-  void isError;
   return null;
+}
+
+function classifyResult(resultMsg, rawStr) {
+  // what these print is what was asked for, not something that went wrong
+  if (/^git\s+(status|log|diff|show)\b/i.test(String(rawStr || '').trim())) {
+    return null;
+  }
+  return classifyFromText(resultMsg, rawStr);
 }
 
 function classifyOrder(command, Errors) {
@@ -164,7 +225,7 @@ function classifyOrder(command, Errors) {
   var rawStr = typeof command.get === 'function' ? command.get('rawStr') : '';
   var codigo = (explicit && VALID_CODES[explicit])
     ? explicit
-    : (classifyFromText(errorMsg, rawStr, true) || classifyFromText(resultMsg, rawStr, false));
+    : (classifyFromText(errorMsg, rawStr) || classifyResult(resultMsg, rawStr));
 
   return {
     error: errorMsg,

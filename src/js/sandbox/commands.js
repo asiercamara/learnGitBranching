@@ -49,7 +49,8 @@ var sandboxCommandDescriptions = {
   'start dialog': 'Replay the intro dialog of the current level',
   'help level': 'Show help for the current level',
   'help builder': 'Show help for the level builder',
-  'editar': 'Edit a file in practices with file content (`editar <archivo>`)'
+  'edit': 'Edit a file in practices with file content (`edit <file>`)',
+  'editar': 'Same as `edit`, in Spanish (`editar <archivo>`)'
 };
 
 // Keep the certificate command as a local preview affordance without making
@@ -276,6 +277,7 @@ var regexMap = {
   'share permalink': /^share( +permalink)?$/,
   'save': /^save($|\s)/,
   'load': /^load($|\s)/,
+  'edit': /^edit\s+(\S+)$/,
   'editar': /^editar\s+(\S+)$/
 };
 

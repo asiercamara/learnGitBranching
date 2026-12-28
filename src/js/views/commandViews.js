@@ -2,6 +2,7 @@
 
 const {getAllCommands} = require('../sandbox/commands');
 const {getCompletionData} = require('../commands/autocomplete');
+const {withoutOtherEditWords} = require('../util/editCommand');
 
 var Main = require('../app');
 var Commands = require('../commands');
@@ -292,7 +293,7 @@ class CommandPromptView {
   _getCompletion(lastCommand) {
     const { disabledMap, level, context } = getScenarioCompletionState();
     return getCompletionData(lastCommand, {
-      allCommandsSorted,
+      allCommandsSorted: withoutOtherEditWords(allCommandsSorted),
       optionMap: getOptionMap(),
       disabledMap,
       level,

@@ -1,5 +1,7 @@
-// Minimal accessible modal editor for `editar <archivo>` (Bloque 3).
+// Minimal accessible modal editor for `edit <file>` / `editar <archivo>` (Bloque 3).
 // Supports keyboard navigation (Tab, Enter/Ctrl+Enter to save, Escape to cancel).
+
+var intl = require('../intl');
 
 function openFileEditor(filename, currentValue) {
   return new Promise(function(resolve) {
@@ -12,7 +14,7 @@ function openFileEditor(filename, currentValue) {
     overlay.className = 'lgbFileEditorOverlay';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', 'Editar ' + filename);
+    overlay.setAttribute('aria-label', intl.str('file-editor-title', { file: filename }));
     overlay.style.cssText =
       'position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;' +
       'align-items:center;justify-content:center;z-index:10000;';
@@ -23,13 +25,13 @@ function openFileEditor(filename, currentValue) {
       'padding:16px;width:min(440px,90vw);font-family:Menlo,Monaco,Consolas,monospace;';
 
     var title = document.createElement('div');
-    title.textContent = 'Editar ' + filename;
+    title.textContent = intl.str('file-editor-title', { file: filename });
     title.style.cssText = 'font-weight:bold;margin-bottom:10px;font-size:15px;';
 
     var input = document.createElement('textarea');
     input.value = currentValue === undefined || currentValue === null ? '' : String(currentValue);
     input.rows = 5;
-    input.setAttribute('aria-label', 'Contenido de ' + filename);
+    input.setAttribute('aria-label', intl.str('file-editor-content', { file: filename }));
     input.style.cssText =
       'width:100%;box-sizing:border-box;background:#111317;color:#f8fafc;' +
       'border:1px solid #6b7280;border-radius:4px;padding:8px;font-family:inherit;font-size:14px;';
@@ -39,13 +41,13 @@ function openFileEditor(filename, currentValue) {
 
     var cancelBtn = document.createElement('button');
     cancelBtn.type = 'button';
-    cancelBtn.textContent = 'Cancelar';
+    cancelBtn.textContent = intl.str('file-editor-cancel');
     cancelBtn.style.cssText =
       'padding:6px 12px;border-radius:4px;border:1px solid #6b7280;background:#374151;color:#fff;cursor:pointer;';
 
     var saveBtn = document.createElement('button');
     saveBtn.type = 'button';
-    saveBtn.textContent = 'Guardar';
+    saveBtn.textContent = intl.str('file-editor-save');
     saveBtn.style.cssText =
       'padding:6px 12px;border-radius:4px;border:1px solid #14532d;background:#166534;color:#fff;cursor:pointer;font-weight:bold;';
 

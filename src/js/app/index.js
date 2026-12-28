@@ -208,6 +208,9 @@ var intlRefresh = function() {
     var key = $(el).attr('data-intl');
     $(el).text(intl.str(key));
   });
+  $('[data-intl-label]').each(function(i, el) {
+    $(el).attr('aria-label', intl.str($(el).attr('data-intl-label')));
+  });
 };
 
 exports.getLocaleDirection = function(locale) {
@@ -356,7 +359,7 @@ var initDemo = function(sandbox) {
     if (!/^[a-z0-9_-]+$/i.test(practicaId)) {
       console.warn('practica inválida:', practicaId);
       whenEngineReady.then(function() {
-        showPracticaError(practicaId, 'Identificador de práctica no válido: ' + practicaId);
+        showPracticaError(practicaId, intl.str('practica-invalid-id', { id: practicaId }));
       });
     } else {
       var whenPracticaLoaded = fetch(
@@ -377,6 +380,7 @@ var initDemo = function(sandbox) {
         }
         parsed._practicaId = practicaId;
         embed.setPracticaId(parsed.id);
+        intl.setCustomTexts(parsed.textos);
         return JSON.stringify(parsed);
       });
       Promise.all([whenEngineReady, whenPracticaLoaded]).then(function(results) {

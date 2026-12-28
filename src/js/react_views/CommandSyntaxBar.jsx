@@ -1,5 +1,6 @@
 var React = require('react');
 var Main = require('../app');
+var intl = require('../intl');
 var Commands = require('../commands');
 var GlobalStateStore = require('../stores/GlobalStateStore');
 var LocaleStore = require('../stores/LocaleStore');
@@ -29,33 +30,18 @@ var QUICK_COMMANDS = [
   'remote',
 ];
 
-var LABELS_ES = {
-  commands: 'Comandos',
-  close: 'Cerrar',
-  hintKeys: 'Tab: completar · ↑↓: historial',
-  suggestions: 'Para esta práctica',
-  flags: 'Opciones',
-  disabled: 'Comando deshabilitado en este ejercicio',
-  helpTitle: 'Ver ayuda de este comando',
-  prefillTitle: 'Rellenar en la línea de comandos',
-  flagTitle: 'Añadir opción',
-};
-
-var LABELS_EN = {
-  commands: 'Commands',
-  close: 'Close',
-  hintKeys: 'Tab: complete · ↑↓: history',
-  suggestions: 'For this exercise',
-  flags: 'Options',
-  disabled: 'Command disabled in this exercise',
-  helpTitle: 'Show help for this command',
-  prefillTitle: 'Insert into command line',
-  flagTitle: 'Append option',
-};
-
 function getLabels() {
-  var locale = LocaleStore.getLocale ? LocaleStore.getLocale() : 'en_US';
-  return String(locale).indexOf('es') === 0 ? LABELS_ES : LABELS_EN;
+  return {
+    commands: intl.str('syntax-bar-commands'),
+    close: intl.str('syntax-bar-close'),
+    hintKeys: intl.str('syntax-bar-keys'),
+    suggestions: intl.str('syntax-bar-suggestions'),
+    flags: intl.str('syntax-bar-flags'),
+    disabled: intl.str('syntax-bar-disabled'),
+    helpTitle: intl.str('syntax-bar-help'),
+    prefillTitle: intl.str('syntax-bar-prefill'),
+    flagTitle: intl.str('syntax-bar-flag'),
+  };
 }
 
 function getActiveLevel() {

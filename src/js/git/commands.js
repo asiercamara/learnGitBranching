@@ -671,7 +671,11 @@ var commandConfig = {
           msg: intl.str('git-error-staging')
         });
       }
-      if (commandOptions['--hard']) {
+      var hard = !!commandOptions['--hard'];
+      if (hard && engine.isFileContentMode()) {
+        // here --hard is not the default: it is what cleans the working tree
+        command.impliedHead(generalArgs, 0);
+      } else if (hard) {
         command.addWarning(
           intl.str('git-warning-hard')
         );
@@ -685,7 +689,7 @@ var commandConfig = {
         });
       }
 
-      engine.reset(generalArgs[0]);
+      engine.reset(generalArgs[0], { hard: hard });
     }
   },
 
@@ -933,7 +937,7 @@ var commandConfig = {
   diff: {
     dontCountForGolf: true,
     regex: /^git +diff($|\s)/,
-    descriptionKey: 'command-description-status',
+    descriptionKey: 'command-description-diff',
     options: [
       '--staged',
       '--cached'
@@ -948,7 +952,7 @@ var commandConfig = {
 
   stash: {
     regex: /^git +stash($|\s)/,
-    descriptionKey: 'command-description-status',
+    descriptionKey: 'command-description-stash',
     options: [
       { names: ['-m', '--message'], args: 1 },
       { names: ['-u', '--include-untracked'] }
