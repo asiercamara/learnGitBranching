@@ -476,7 +476,7 @@
           <div id="levelToolbarMount">
           </div>
 
-        <div id="terminal" class="box flex1 horizontal startAlign" tabindex="0" role="region" aria-label="Historial de comandos">
+        <div id="terminal" class="box flex1 horizontal startAlign" tabindex="0" role="region" data-intl-label="command-history-label">
           <div id="commandDisplay" class="box vertical flex1" role="log" aria-live="polite" aria-relevant="additions">
           </div>
         </div>
@@ -495,7 +495,7 @@
             autocorrect="off"
             autocapitalize="off"
             spellcheck="false"
-            aria-label="Escribe un comando"
+            data-intl-label="command-input-label"
             id="commandTextField"></textarea>
         </div>
 
@@ -505,8 +505,8 @@
     <div id="visStack" class="box flex2 vertical">
       <section id="mainVisPanel" class="visPanel box vertical flex1">
         <div id="mainVisHeader" class="visPanelHeader">
-          <span class="visLabelLocal">Tu proyecto</span>
-          <span class="visLabelOrigin">Copia del equipo</span>
+          <span class="visLabelLocal intl-aware" data-intl="embed-your-project"></span>
+          <span class="visLabelOrigin intl-aware" data-intl="embed-team-copy"></span>
         </div>
         <div id="mainVisSpace" class="box flex1 horizontal transitionAll visBackgroundColor">
           <span class="modeText transitionOpacity gitMode">
@@ -522,8 +522,8 @@
 
       <section id="goalEmbedPanel" class="visPanel box vertical flex1" style="display: none;">
         <div id="goalEmbedHeader" class="visPanelHeader">
-          <span class="visLabelLocal">Así tiene que quedar</span>
-          <span class="visLabelOrigin">Copia del equipo</span>
+          <span class="visLabelLocal intl-aware" data-intl="embed-goal"></span>
+          <span class="visLabelOrigin intl-aware" data-intl="embed-team-copy"></span>
         </div>
         <div id="goalEmbedSpace" class="box flex1 horizontal">
           <div id="goalEmbedCanvas" class="embedVisCanvas"></div>

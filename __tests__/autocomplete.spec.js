@@ -1,8 +1,19 @@
+var LocaleActions = require('../src/js/actions/LocaleActions');
+var intl = require('../src/js/intl');
 var base = require('./base');
 var Commands = require('../src/js/commands');
 var autocomplete = require('../src/js/commands/autocomplete');
 
 describe('autocomplete helper', function() {
+  beforeAll(function() {
+    LocaleActions.changeLocale('es_ES');
+    return intl.loadLocale('es_ES');
+  });
+
+  afterAll(function() {
+    LocaleActions.changeLocale('en_US');
+  });
+
   var allCommandsSorted = [
     'git commit',
     'git cherry-pick',
@@ -131,8 +142,8 @@ describe('autocomplete helper', function() {
     expect(resetInfo.displayFlags).not.toContain('--soft');
     expect(resetInfo.syntax).toBe('[--hard] <commit | ref>');
 
-    expect(autocomplete.SYNTAX_HINTS.rebase).toBe('[-i] [--onto <nueva-base>] <base> [<rama>]');
-    expect(autocomplete.SYNTAX_HINTS.mergeMR).toBe('[--delete-after-merge] <origen> <destino>');
+    expect(autocomplete.getCommandForSyntaxBar('git rebase ', optionMap, optionSpecs).syntax).toBe('[-i] [--onto <nueva-base>] <base> [<rama>]');
+    expect(autocomplete.getCommandForSyntaxBar('git mergeMR ', optionMap, optionSpecs).syntax).toBe('[--delete-after-merge] <origen> <destino>');
 
     var commitMsgInfo = autocomplete.getCommandForSyntaxBar('git commit -m "hola"', optionMap, optionSpecs);
     expect(commitMsgInfo.usedFlags).toContain('--message');

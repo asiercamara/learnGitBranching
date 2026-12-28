@@ -1,6 +1,6 @@
 # Adaptación y changelog del fork de LearnGitBranching para `git-curso`
 
-> Fork: `https://github.com/asiercamara/learnGitBranching.git` · Rama de integración: **`develop`** · Base `upstream/main`: `a8ff3b66` · Última PR de código: **PR #15 (`feat/quinta-ronda`)**
+> Fork: `https://github.com/asiercamara/learnGitBranching.git` · Rama de integración: **`develop`** · Base `upstream/main`: `a8ff3b66` · Última PR de código: **PR #16 (`fix/sexta-ronda`)**
 >
 > Este fork **no enviará PRs al proyecto original** (`pcottle/learnGitBranching`). Se mantiene como submódulo de `git-curso` en `vendor/learnGitBranching/` bajo licencia **MIT** (`LICENSE.md` conservado y copiado a `build/`).
 
@@ -12,7 +12,7 @@
 
 ---
 
-## 2. Changelog completo sobre `upstream/main` (`a8ff3b66..55b54a23`)
+## 2. Changelog completo sobre `upstream/main` (desde `a8ff3b66` hasta la PR #16)
 
 Todas las PRs se han mezclado contra `develop` con `--merge` (historial completo conservado) y sus ramas de origen se han eliminado tras el merge.
 
@@ -69,6 +69,33 @@ Todas las PRs se han mezclado contra `develop` con `--merge` (historial completo
 |---|---|---|---|
 | **#15** | `feat/quinta-ronda` | 1, 2, 3, 4 | **Bloque 1:** nuevo `src/js/util/embeddedStatus.js` y campos `resultado`, `codigo` (22 códigos exactos) y `deshacibles` en `lgb:orden`. **Bloque 2:** `undoBookkeeping` soporta `alwaysOnChange` + `undoCounts` para deshacer conflictos/errores que cambian el árbol sin desincronizar `gitCommandsIssued`; `editFileCommand()` guarda snapshots para deshacer `editar`; nuevo mensaje `lgb:estado` (`arbol`, `resuelto`, `deshacibles`) tras `curso:deshacer` y `curso:reiniciar`; `syncSolvedFromCurrentTree()` vuelve `resuelto` a `false` al deshacer tras resolver (y re-envía `lgb:resuelto` al volver a resolver). **Bloque 3 (Git 2.56.1):** `git add` a secas no mete nada (`Nothing specified, nothing added.`, `parametros`), `git add <archivo>` sin cambios no da error (`archivo-sin-cambios`), `git commit` mid-rebase guarda el commit (`currentCommitted`) y `rebase --continue` sigue con el resto, `git switch -c <existente>` dice `fatal: a branch named '...' already exists` (`rama-ya-existe`), `git push` en detached HEAD dice `fatal: You are not currently on a branch.` (`operacion-a-medias`), `git pull` sin tracking dice `There is no tracking information for the current branch.` (`sin-rastreo`), `validateArgBounds()` quita el `with ` sobrante en `git merge` sin args. **Bloque 4:** `editar` rechaza archivos inexistentes (`archivo-no-existe`) sin crear ni abrir modal; sin aviso `already-solved` en modo incrustado. Test `__tests__/quintaRonda.spec.js`. |
 
+### Ronda 6 — Idiomas y correcciones del motor (PR #16, `fix/sexta-ronda`)
+
+**Idiomas**
+
+- `edit <archivo>` abre el editor igual que `editar <archivo>`. Las dos valen en cualquier idioma; al pulsar un archivo se escribe `editar` en español y `edit` en los demás (`src/js/util/editCommand.js`).
+- Los `codigo` de `lgb:orden` ya no dependen del idioma: los mensajes traducidos se reconocen por su clave (`intl.isMessage()`), no por su texto en español.
+- `git status`, `log`, `diff` y `show` llevan siempre `codigo: null` cuando no fallan. Antes, `git status` podía dar `nada-que-guardar`.
+- Los textos que estaban fijos en español pasan a `strings.js` (`en_US` y `es_ES`): rótulos, mesa, editor, barra de sintaxis y sus pistas, avisos y nombres accesibles. El inglés sigue el glosario de `TRADUCCION.md` del curso. Los demás idiomas muestran el inglés hasta que se traduzcan.
+- Si un idioma y su respaldo no tienen una cadena, sale en inglés en vez de «sin traducir».
+
+**Motor**
+
+- El indicador `(main|MERGING) $` se actualiza al deshacer y al reiniciar.
+- Con `archivos`: `reset --hard` limpia la mesa y cancela lo que esté a medias (sin argumento usa `HEAD`), `commit --amend` y `rebase -i` conservan el contenido, y `rebase` rechaza cambios preparados y no copia los merges.
+- `revert --continue` sigue usando `-C3`, y `rebase` admite commits llamados `-C2` (antes lanzaba una excepción).
+- Sin `archivos`, `stash pop` devuelve los cambios.
+
+**Textos de la práctica (`textos`)**
+
+- Campo opcional del JSON de la práctica que sustituye cualquier texto del simulador, por clave: `"textos": { "mesa-working": "La teva taula" }`. Va por encima de `strings.js` y sirve también para idiomas que el simulador no tiene (`locale=ca`).
+- Lo que no se mande sale como siempre: en el idioma activo o en inglés. Una clave desconocida, un texto vacío o uno al que le falte o le sobre un hueco (`{file}`) se ignora, con un aviso en la consola.
+- Los `codigo` siguen saliendo igual con mensajes propios.
+- El catálogo se publica en `build/textos.json`: cada clave con `nota`, `es`, `en` y `huecos`. Sin compilar: `node scripts/practiceTexts.js`. **Sus claves son parte del contrato: no se renombran sin avisar.**
+- No llevan clave los mensajes que imitan a Git (`CONFLICT…`, `fatal: …`), que salen en inglés, ni las órdenes `edit` y `editar`.
+
+Test: `__tests__/sextaRonda.spec.js`.
+
 ### Qué NO se ha tocado respecto a `upstream/main`
 - Los 36 niveles originales (`src/levels/`), `vite.config.mjs` (el `--base` va en los scripts), `yarn.lock` y `LICENSE.md`.
 
@@ -78,7 +105,7 @@ Todas las PRs se han mezclado contra `develop` con `--merge` (historial completo
 
 - **URL incrustada:** `learnGitBranching/index.html?locale=es_ES&practica=<id>&incrustado=1`
 - **Origen de las prácticas:** `../practicas/<id>.json` (`credentials: 'same-origin'`, `cache: 'no-cache'`).
-- **Campos mínimos del JSON:** `goalTreeString` y `solutionCommand`. Extensiones del fork: `comandosSugeridos`, `sinRamas`, `sinSeguimiento`, `protegidas`, `estricto`, `archivos`, `comparar` (con `mesa` y recorte de líneas vacías), `direccion: "horizontal"`, `sinClonar` y `revertPrefijo`.
+- **Campos mínimos del JSON:** `goalTreeString` y `solutionCommand`. Extensiones del fork: `comandosSugeridos`, `sinRamas`, `sinSeguimiento`, `protegidas`, `estricto`, `archivos`, `comparar` (con `mesa` y recorte de líneas vacías), `direccion: "horizontal"`, `sinClonar`, `revertPrefijo` y `textos`. Sus textos (`etiqueta`, `sintaxis`, mensajes de commit, archivos) se muestran tal cual: van ya en el idioma de la práctica.
 - **Puente `postMessage` (mismo origen):**
   - Simulador → curso: `lgb:listo`, `lgb:error`, `lgb:orden` (`error`, `resultado`, `codigo`, `arbol`, `resuelto`, `deshacibles`), `lgb:estado` (`arbol`, `resuelto`, `deshacibles`), `lgb:resuelto`, `lgb:salir`.
   - Curso → simulador: `curso:reiniciar`, `curso:deshacer`, `curso:escribir`, `curso:equipo`.
@@ -88,7 +115,7 @@ Todas las PRs se han mezclado contra `develop` con `--merge` (historial completo
   bun run dev              # http://localhost:5174/learnGitBranching/
   bun run build:incrustado # generate + vite build --base=./ + postbuild (incluye LICENSE.md)
   bun run build:fast       # generate + vite build --base=/learnGitBranching/ + postbuild
-  bun run test             # Jasmine (571 specs)
+  bun run test             # Jasmine (587 specs)
   bun run lint             # ESLint (0 errores)
   ```
 
@@ -96,7 +123,7 @@ Todas las PRs se han mezclado contra `develop` con `--merge` (historial completo
 
 ## 4. Verificación actual
 
-- **Jasmine:** 571 specs, 0 fallos.
+- **Jasmine:** 587 specs, 0 fallos.
 - **ESLint:** 0 errores (9 warnings preexistentes `no-dupe-keys` en `src/levels/remote/`).
 - **`build:incrustado`:** OK (`build/LICENSE.md` presente).
 - **E2E en navegador dentro de `<iframe>`:**
@@ -104,3 +131,4 @@ Todas las PRs se han mezclado contra `develop` con `--merge` (historial completo
   - Tercera ronda (`e0c50ffb`): comprobada en Chromium y Firefox sobre las 6 prácticas reales sin solapes de ramas ni círculos.
   - Cuarta ronda (`55b54a23`): comprobada en Chromium (`1200×850`) sobre escenarios de 2 y 3 carriles con flechas rectas, punteros en etiquetas desplazadas y textos «sin cambios» / «nada todavía», 0 errores en consola.
   - Quinta ronda (`feat/quinta-ronda`): comprobada en Chromium (`1200×850`) — `resultado`/`codigo`/`deshacibles` en `lgb:orden`, `editar` rechazando archivos inexistentes, `git add` a secas y sin cambios, `curso:deshacer` sobre conflicto y sobre `editar` emitiendo `lgb:estado`, sin aviso `already-solved`, y vuelta a `resuelto: false` con re-emisión de `lgb:resuelto` al volver a resolver.
+  - Sexta ronda (`fix/sexta-ronda`): comprobada en Chromium en `en_US`, `es_ES` y `fr_FR` con una práctica de prueba, sin errores en consola. Con el curso en `2a595ad`, en una copia con este simulador: sus 586 tests y las 96 pruebas de `ordenador.e2e.ts`, con las 23 prácticas resueltas en Chromium, Firefox y pantalla mínima sin movimiento.

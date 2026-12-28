@@ -1110,6 +1110,21 @@ GitEngine.prototype.getRevertID = function(oldId) {
   return candidate;
 };
 
+GitEngine.prototype.getRevertMessage = function(commit) {
+  return intl.str('git-revert-msg', {
+    oldCommit: this.resolveName(commit),
+    oldMsg: commit.get('commitMessage')
+  });
+};
+
+GitEngine.prototype.getRevertAttrs = function(id, mainline) {
+  var attrs = { revertedCommit: id };
+  if (mainline && this.refs[id].get('parents').length > 1) {
+    attrs.revertedMerge = { commit: id, mainline: mainline };
+  }
+  return attrs;
+};
+
 GitEngine.prototype.assertDirtyFilesNotTouched = function(touchedPaths) {
   var dirty = this.getUnstagedChanges().concat(this.getStagedChanges());
   var conflicts = touchedPaths.filter(function(p) {
@@ -1169,10 +1184,7 @@ GitEngine.prototype.revert = function(whichCommits, options) {
       var parentC = (oldC.get('parents') || [])[(options.mainline ? options.mainline - 1 : 0)] || this.rootCommit;
       var revRes = this.applyThreeWayMerge(oldC, baseCommit, parentC, rid);
       var newId = this.getRevertID(rid);
-      var revMsg = intl.str('git-revert-msg', {
-        oldCommit: this.resolveName(oldC),
-        oldMsg: oldC.get('commitMessage')
-      });
+      var revMsg = this.getRevertMessage(oldC);
       if (revRes.hasConflicts) {
         this.writeConflictState(revRes);
         this.pendingOperation = {
@@ -1181,21 +1193,19 @@ GitEngine.prototype.revert = function(whichCommits, options) {
           remainingCommitIds: remaining,
           currentNewId: newId,
           currentMsg: revMsg,
+          currentReverted: rid,
+          mainline: options.mainline || null,
         };
         throw new GitError({
           msg: 'CONFLICT (content): Merge conflict in ' + Object.keys(revRes.conflicts).join(', ')
         });
       }
       var revChanged = Object.keys(revRes.changes).sort();
-      var revExtra = {
+      var revExtra = Object.assign({
         commitMessage: revMsg,
         changedFiles: revChanged.length ? revChanged : undefined,
         cambios: revChanged.length ? revRes.changes : undefined,
-        revertedCommit: rid,
-      };
-      if ((oldC.get('parents') || []).length > 1 && options.mainline) {
-        revExtra.revertedMerge = { commit: rid, mainline: options.mainline };
-      }
+      }, this.getRevertAttrs(rid, options.mainline));
       baseCommit = this.makeCommit([baseCommit], newId, revExtra);
       this.setTargetLocation('HEAD', baseCommit);
     }
@@ -1259,8 +1269,18 @@ GitEngine.prototype.revert = function(whichCommits, options) {
   this.animationQueue.thenFinish(chain);
 };
 
-GitEngine.prototype.reset = function(target) {
+GitEngine.prototype.reset = function(target, options) {
   this.setTargetLocation('HEAD', this.getCommitFromRef(target));
+  if (options && options.hard && this.isFileContentMode()) {
+    // --hard also cancels a half-done merge and cleans the working tree;
+    // like git, it leaves untracked files alone
+    this.pendingOperation = null;
+    Object.keys(this.workingChanges).forEach(function(path) {
+      if (!fileState.normalizeChangeEntry(this.workingChanges[path]).untracked) {
+        delete this.workingChanges[path];
+      }
+    }, this);
+  }
 };
 
 GitEngine.prototype.setupCherrypickChain = function(toCherrypick) {
@@ -1982,13 +2002,8 @@ GitEngine.prototype.fetchCore = function(sourceDestPairs, options) {
 
 GitEngine.prototype.pull = function(options) {
   options = options || {};
-  if (options.isRebase && this.isFileContentMode()) {
-    this.assertNoPendingOperation('pull');
-    if (this.getUnstagedChanges().length) {
-      throw new GitError({
-        msg: 'error: cannot pull with rebase: You have unstaged changes.\nerror: Please commit or stash them.'
-      });
-    }
+  if (options.isRebase) {
+    this.assertCanRebase('pull with rebase');
   }
   var localBranch = this.getOneBeforeCommit('HEAD');
 
@@ -2287,7 +2302,8 @@ GitEngine.prototype.commit = function(options) {
       // git commit -a / --all: stage everything modified first
       this.addFiles(null);
     }
-    if (!this.hasStagedChanges()) {
+    // with file contents, amending only the message is fine, like in git
+    if (!this.hasStagedChanges() && !(options.isAmend && this.isFileContentMode())) {
       throw new CommandResult({
         msg: intl.str('git-status-nothing-staged')
       });
@@ -2307,11 +2323,30 @@ GitEngine.prototype.commit = function(options) {
     id = this.rebaseAltID(this.getCommitFromRef('HEAD').get('id'));
   }
 
-  var commitOptions = changedFiles ? { changedFiles: changedFiles } : {};
+  var parents = [targetCommit];
+  var commitOptions = {};
+  if (options.isAmend && this.isFileContentMode()) {
+    // the new commit replaces the old one: same parents and message, and
+    // everything it already changed plus what is staged now
+    var amended = this.getCommitFromRef('HEAD');
+    var parentFiles = this.getFilesAtCommit(targetCommit);
+    parents = amended.get('parents');
+    cambios = Object.assign({}, amended.get('cambios'), cambios);
+    Object.keys(cambios).forEach(function(path) {
+      if (cambios[path] === parentFiles[path]) {
+        delete cambios[path];
+      }
+    });
+    changedFiles = Object.keys(cambios).sort();
+    commitOptions.commitMessage = amended.get('commitMessage');
+  }
+  if (changedFiles) {
+    commitOptions.changedFiles = changedFiles;
+  }
   if (cambios && Object.keys(cambios).length) {
     commitOptions.cambios = cambios;
   }
-  var newCommit = this.makeCommit([targetCommit], id, commitOptions);
+  var newCommit = this.makeCommit(parents, id, commitOptions);
   if (this.getDetachedHead() && this.mode === 'git') {
     this.command.addWarning(intl.str('git-warning-detached'));
   }
@@ -2691,13 +2726,15 @@ GitEngine.prototype.getOneBeforeCommit = function(ref) {
 };
 
 GitEngine.prototype.scrapeBaseID = function(id) {
-  var results = /^C(\d+)/.exec(id);
+  // reverts may be called -C2 (see getRevertID): that is a change of its own,
+  // so its base keeps the prefix and never matches C2
+  var results = /^(.*?C\d+(?:-\d+)?)/.exec(id);
 
   if (!results) {
     throw new Error('regex failed on ' + id);
   }
 
-  return 'C' + results[1];
+  return results[1];
 };
 
 /*
@@ -2724,6 +2761,12 @@ GitEngine.prototype.getMostRecentBumpedID = function(id) {
 GitEngine.prototype.getBumpedID = function(id) {
   // this function alters an ID to add a quote to the end,
   // indicating that it was rebased.
+  var revertBits = /^(.*?)(C\d+)(-\d+)?('.*)?$/.exec(id);
+  if (revertBits && (revertBits[1] || revertBits[3])) {
+    // a revert (-C2, -C2-2): bump the quotes and leave the name alone
+    var name = revertBits[1] + revertBits[2] + (revertBits[3] || '');
+    return name + this.getBumpedID('C0' + (revertBits[4] || '')).slice(2);
+  }
   var regexMap = [
     [/^C(\d+)[']{0,2}$/, function(bits) {
       // this id can use another quote, so just add it
@@ -2868,14 +2911,7 @@ GitEngine.prototype.hgRebase = function(destination, base) {
 };
 
 GitEngine.prototype.rebase = function(targetSource, currentLocation, options) {
-  if (this.isFileContentMode()) {
-    this.assertNoPendingOperation('rebase');
-    if (this.getUnstagedChanges().length) {
-      throw new GitError({
-        msg: 'error: cannot rebase: You have unstaged changes.\nPlease commit or stash them.'
-      });
-    }
-  }
+  this.assertCanRebase('rebase');
   // first some conditions
   if (this.isUpstreamOf(targetSource, currentLocation)) {
     this.command.setResult(intl.str('git-result-uptodate'));
@@ -2901,53 +2937,11 @@ GitEngine.prototype.rebase = function(targetSource, currentLocation, options) {
 
   var stopSet = Graph.getUpstreamSet(this, targetSource);
   var toRebaseRough = this.getUpstreamDiffFromSet(stopSet, currentLocation);
-  if (this.isFileContentMode()) {
-    var prevTree = this.exportTree();
-    var origBranchObj = this.resolveID(currentLocation);
-    var origBranchName = (origBranchObj.get('type') === 'branch')
-      ? origBranchObj.get('id')
-      : (this.getDetachedHead() ? null : this.resolveNameNoPrefix(currentLocation));
-    var baseCommit = this.getCommitFromRef(targetSource);
-    this.HEAD.set('target', baseCommit);
-    var remaining = toRebaseRough.map(function(c) { return c.get('id'); });
-    while (remaining.length) {
-      var rid = remaining.shift();
-      var src = this.refs[rid];
-      var srcParent = (src.get('parents') || [])[0] || this.rootCommit;
-      var rbRes = this.applyThreeWayMerge(srcParent, baseCommit, src, rid);
-      var newId = this.rebaseAltID(rid);
-      if (rbRes.hasConflicts) {
-        this.writeConflictState(rbRes);
-        this.pendingOperation = {
-          type: 'rebase',
-          prevTree: prevTree,
-          originalBranch: origBranchName,
-          remainingCommitIds: remaining,
-          currentNewId: newId,
-          currentMsg: src.get('commitMessage'),
-        };
-        throw new GitError({
-          msg: 'CONFLICT (content): Merge conflict in ' + Object.keys(rbRes.conflicts).join(', ')
-        });
-      }
-      var rbChanged = Object.keys(rbRes.changes).sort();
-      baseCommit = this.makeCommit([baseCommit], newId, {
-        commitMessage: src.get('commitMessage'),
-        changedFiles: rbChanged.length ? rbChanged : undefined,
-        cambios: rbChanged.length ? rbRes.changes : undefined,
-      });
-      this.setTargetLocation('HEAD', baseCommit);
-    }
-    if (origBranchName && this.refs[origBranchName]) {
-      this.setTargetLocation(this.refs[origBranchName], baseCommit);
-      this.HEAD.set('target', this.refs[origBranchName]);
-    }
-    return;
-  }
   return this.rebaseFinish(toRebaseRough, stopSet, targetSource, currentLocation, options);
 };
 
 GitEngine.prototype.rebaseOnto = function(targetSource, oldSource, unit, options) {
+  this.assertCanRebase('rebase');
   if (this.isUpstreamOf(unit, targetSource)) {
     this.setTargetLocation(unit, this.getCommitFromRef(targetSource));
     this.command.setResult(intl.str('git-result-fastforward'));
@@ -3013,6 +3007,7 @@ GitEngine.prototype.getInteractiveRebaseCommits = function(targetSource, current
 };
 
 GitEngine.prototype.rebaseInteractiveTest = function(targetSource, currentLocation, options) {
+  this.assertCanRebase('rebase');
   options = options || {};
 
   // Get the list of commits that would be displayed to the user
@@ -3055,6 +3050,7 @@ GitEngine.prototype.rebaseInteractiveTest = function(targetSource, currentLocati
 };
 
 GitEngine.prototype.rebaseInteractive = function(targetSource, currentLocation, options) {
+  this.assertCanRebase('rebase');
   options = options || {};
 
   // there are a reduced set of checks now, so we can't exactly use parts of the rebase function
@@ -3159,6 +3155,69 @@ GitEngine.prototype.getRebasePreserveMergesParents = function(oldCommit) {
   }, this);
 };
 
+// Rebase for levels with real file contents: replays each commit as a 3-way
+// merge, and stops with a pending operation at the first conflict.
+GitEngine.prototype.rebaseWithFiles = function(toRebaseRough, targetSource, currentLocation) {
+  var prevTree = this.exportTree();
+  var origBranchObj = this.resolveID(currentLocation);
+  var origBranchName = (origBranchObj.get('type') === 'branch')
+    ? origBranchObj.get('id')
+    : (this.getDetachedHead() ? null : this.resolveNameNoPrefix(currentLocation));
+  var baseCommit = this.getCommitFromRef(targetSource);
+  // like git, a rebase linearizes history: merge commits are not replayed
+  var remaining = toRebaseRough.filter(function(c) {
+    return c.get('parents').length === 1;
+  }).map(function(c) { return c.get('id'); });
+  this.HEAD.set('target', baseCommit);
+  while (remaining.length) {
+    var rid = remaining.shift();
+    var src = this.refs[rid];
+    var srcParent = (src.get('parents') || [])[0] || this.rootCommit;
+    var rbRes = this.applyThreeWayMerge(srcParent, baseCommit, src, rid);
+    var newId = this.rebaseAltID(rid);
+    if (rbRes.hasConflicts) {
+      this.writeConflictState(rbRes);
+      this.pendingOperation = {
+        type: 'rebase',
+        prevTree: prevTree,
+        originalBranch: origBranchName,
+        remainingCommitIds: remaining,
+        currentNewId: newId,
+        currentMsg: src.get('commitMessage'),
+      };
+      throw new GitError({
+        msg: 'CONFLICT (content): Merge conflict in ' + Object.keys(rbRes.conflicts).join(', ')
+      });
+    }
+    var rbChanged = Object.keys(rbRes.changes).sort();
+    baseCommit = this.makeCommit([baseCommit], newId, {
+      commitMessage: src.get('commitMessage'),
+      changedFiles: rbChanged.length ? rbChanged : undefined,
+      cambios: rbChanged.length ? rbRes.changes : undefined,
+    });
+    this.setTargetLocation('HEAD', baseCommit);
+  }
+  if (origBranchName && this.refs[origBranchName]) {
+    this.setTargetLocation(this.refs[origBranchName], baseCommit);
+    this.HEAD.set('target', this.refs[origBranchName]);
+  }
+};
+
+GitEngine.prototype.assertCanRebase = function(what) {
+  if (!this.isFileContentMode()) {
+    return;
+  }
+  this.assertNoPendingOperation(what === 'rebase' ? 'rebase' : 'pull');
+  var problem = this.getUnstagedChanges().length ? 'You have unstaged changes.'
+    : this.getStagedChanges().length ? 'Your index contains uncommitted changes.'
+    : null;
+  if (problem) {
+    throw new GitError({
+      msg: 'error: cannot ' + what + ': ' + problem + '\nerror: Please commit or stash them.'
+    });
+  }
+};
+
 GitEngine.prototype.rebaseFinish = function(
   toRebaseRough,
   stopSet,
@@ -3167,6 +3226,15 @@ GitEngine.prototype.rebaseFinish = function(
   options
 ) {
   options = options || {};
+  if (this.isFileContentMode()) {
+    this.rebaseWithFiles(toRebaseRough, targetSource, currentLocation);
+    if (this.animationQueue.get('defer')) {
+      // interactive rebase: nobody else will start the queue once the dialog closes
+      this.animationFactory.refreshTree(this.animationQueue, this.gitVisuals);
+      this.animationQueue.start();
+    }
+    return;
+  }
   // now we have the all the commits between currentLocation and the set of target to rebase.
   var destinationBranch = this.resolveID(targetSource);
   var deferred;
@@ -3701,6 +3769,9 @@ GitEngine.prototype.dispatchProcess = function(command, deferred) {
   var whenDone = function() {
     this.syncPromptSign();
     if (command.get('error')) {
+      if (this.gitVisuals && this.gitVisuals.visStagingArea) {
+        this.gitVisuals.visStagingArea.refresh();
+      }
       deferred.resolve();
       return;
     }
@@ -4058,15 +4129,20 @@ GitEngine.prototype.continuePendingOperation = function(expectedType) {
     return mergeCommit;
   }
 
+  var isRevert = expectedType === 'revert';
+  var self = this;
+  var extraFor = function(id) {
+    return isRevert && id ? self.getRevertAttrs(id, op.mainline) : {};
+  };
   var stepCommit;
   if (op.currentCommitted) {
     stepCommit = base;
   } else {
-    stepCommit = this.makeCommit([base], op.currentNewId || null, {
+    stepCommit = this.makeCommit([base], op.currentNewId || null, Object.assign({
       commitMessage: op.currentMsg || ('Resolved ' + expectedType),
       changedFiles: changedFiles.length ? changedFiles : undefined,
       cambios: changedFiles.length ? cambios : undefined,
-    });
+    }, extraFor(op.currentReverted)));
     this.setTargetLocation('HEAD', stepCommit);
     this.clearStagedChanges();
   }
@@ -4078,16 +4154,20 @@ GitEngine.prototype.continuePendingOperation = function(expectedType) {
     if (!nextCommit) {
       continue;
     }
-    var nextParent = (nextCommit.get('parents') || [])[0] || this.rootCommit;
-    var res = expectedType === 'revert'
+    var nextParents = nextCommit.get('parents') || [];
+    var nextParent = nextParents[isRevert && op.mainline ? op.mainline - 1 : 0] || this.rootCommit;
+    var nextNewId = isRevert ? this.getRevertID(nextId) : this.rebaseAltID(nextId);
+    var nextMsg = isRevert ? this.getRevertMessage(nextCommit) : nextCommit.get('commitMessage');
+    var res = isRevert
       ? this.applyThreeWayMerge(nextCommit, stepCommit, nextParent, nextId)
       : this.applyThreeWayMerge(nextParent, stepCommit, nextCommit, nextId);
     if (res.hasConflicts) {
       this.writeConflictState(res);
       this.pendingOperation = Object.assign({}, op, {
         remainingCommitIds: remaining,
-        currentNewId: this.rebaseAltID(nextId),
-        currentMsg: nextCommit.get('commitMessage'),
+        currentNewId: nextNewId,
+        currentMsg: nextMsg,
+        currentReverted: isRevert ? nextId : undefined,
         currentCommitted: false,
       });
       throw new GitError({
@@ -4095,11 +4175,11 @@ GitEngine.prototype.continuePendingOperation = function(expectedType) {
       });
     }
     var nextChanged = Object.keys(res.changes).sort();
-    stepCommit = this.makeCommit([stepCommit], this.rebaseAltID(nextId), {
-      commitMessage: nextCommit.get('commitMessage'),
+    stepCommit = this.makeCommit([stepCommit], nextNewId, Object.assign({
+      commitMessage: nextMsg,
       changedFiles: nextChanged.length ? nextChanged : undefined,
       cambios: nextChanged.length ? res.changes : undefined,
-    });
+    }, extraFor(nextId)));
     this.setTargetLocation('HEAD', stepCommit);
   }
 
@@ -4131,7 +4211,9 @@ GitEngine.prototype.stashPush = function(options) {
   var untrackedMap = {};
   keys.forEach(function(path) {
     var entry = fileState.normalizeChangeEntry(this.workingChanges[path]);
-    cambios[path] = this.getWorkingFileValue(path);
+    // null (not undefined) so the path survives the JSON tree snapshots
+    var value = this.getWorkingFileValue(path);
+    cambios[path] = value === undefined ? null : value;
     if (entry && entry.untracked) {
       untrackedMap[path] = true;
     }
@@ -4167,6 +4249,16 @@ GitEngine.prototype.stashApply = function(options) {
   }
   var entry = this.stashStack[0];
   this.assertDirtyFilesNotTouched(Object.keys(entry.cambios || {}));
+  if (!this.isFileContentMode()) {
+    // staging levels track which files changed, not what they say
+    Object.keys(entry.cambios).forEach(function(path) {
+      this.workingChanges[path] = 'modified';
+    }, this);
+    if (options.pop) {
+      this.stashStack.shift();
+    }
+    return;
+  }
   var baseCommit = this.refs[entry.baseCommitId] || this.getCommitFromRef('HEAD');
   var baseFiles = this.getFilesAtCommit(baseCommit);
   var oursFiles = this.getFilesAtCommit(this.getCommitFromRef('HEAD'));

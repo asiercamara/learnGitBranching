@@ -496,7 +496,7 @@ class Level extends Sandbox {
     if (embed.isEmbedded()) {
       var blockedHandler = function() {
         throw new Errors.CommandResult({
-          msg: 'Esa orden no está disponible en esta práctica.'
+          msg: intl.str('command-unavailable-practice')
         });
       };
       this.parseWaterfall.addFirst('instantWaterfall', [

@@ -1,3 +1,5 @@
+var LocaleActions = require('../src/js/actions/LocaleActions');
+var intl = require('../src/js/intl');
 var VisBranch = require('../src/js/visuals/visBranch').VisBranch;
 var getMesaLabels = require('../src/js/visuals/visStagingArea').getMesaLabels;
 
@@ -18,6 +20,15 @@ function makeFakeBranch(ov, commitPos, textPos) {
 }
 
 describe('Cuarta ronda', function() {
+  beforeAll(function() {
+    LocaleActions.changeLocale('es_ES');
+    return intl.loadLocale('es_ES');
+  });
+
+  afterAll(function() {
+    LocaleActions.changeLocale('en_US');
+  });
+
   it('1: las flechas con layout override no llevan rotación de 35° y usan cola corta', function() {
     var bSide = makeFakeBranch({ arrowMode: 'side', side: 'right', rectX: 230, rectY: 135, w: 80, h: 30 });
     expect(bSide.getArrowTransform()).toBe('');

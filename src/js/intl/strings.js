@@ -5021,4 +5021,209 @@ exports.strings = {
     "en_US": "OK",
     "es_ES": "Aceptar",
   },
+  "embed-your-project": {
+    "__desc__": "Heading above the learner's own tree in embedded practices",
+    "en_US": "Your project",
+    "es_ES": "Tu proyecto",
+  },
+  "embed-team-copy": {
+    "__desc__": "Heading above the remote tree in embedded practices",
+    "en_US": "The team’s copy",
+    "es_ES": "Copia del equipo",
+  },
+  "embed-goal": {
+    "__desc__": "Heading above the goal tree in embedded practices",
+    "en_US": "How it should look",
+    "es_ES": "Así tiene que quedar",
+  },
+  "command-history-label": {
+    "__desc__": "Accessible label for the terminal history",
+    "en_US": "Command history",
+    "es_ES": "Historial de comandos",
+  },
+  "command-input-label": {
+    "__desc__": "Accessible label for the command input",
+    "en_US": "Type a command",
+    "es_ES": "Escribe un comando",
+  },
+  "command-unavailable-practice": {
+    "__desc__": "Shown when a command that leaves the practice is typed in an embedded practice",
+    "en_US": "That command is not available in this practice.",
+    "es_ES": "Esa orden no está disponible en esta práctica.",
+  },
+  "practica-invalid-id": {
+    "__desc__": "Error sent to the parent page when the practice id is malformed",
+    "en_US": "Invalid practice id: {id}",
+    "es_ES": "Identificador de práctica no válido: {id}",
+  },
+  "mesa-conflicts": {
+    "__desc__": "Title of the conflicted files zone; keep the leading !",
+    "en_US": "! Conflicts",
+    "es_ES": "! Conflictos",
+  },
+  "mesa-working": {
+    "__desc__": "Title of the working directory zone in embedded practices (course wording)",
+    "en_US": "Your desk",
+    "es_ES": "Tu mesa",
+  },
+  "mesa-staging": {
+    "__desc__": "Title of the staging area zone in embedded practices (course wording)",
+    "en_US": "In the next photo",
+    "es_ES": "En la próxima foto",
+  },
+  "mesa-stash": {
+    "__desc__": "Title of the stash zone in embedded practices (course wording)",
+    "en_US": "Drawer",
+    "es_ES": "Cajón",
+  },
+  "mesa-empty": {
+    "__desc__": "Shown when the working directory zone is empty",
+    "en_US": "no changes",
+    "es_ES": "sin cambios",
+  },
+  "mesa-empty-staging": {
+    "__desc__": "Shown when the staging area zone is empty",
+    "en_US": "nothing yet",
+    "es_ES": "nada todavía",
+  },
+  "file-editor-title": {
+    "__desc__": "Title of the file editor, and label of the file buttons that open it",
+    "en_US": "Edit {file}",
+    "es_ES": "Editar {file}",
+  },
+  "file-editor-content": {
+    "__desc__": "Accessible label for the text box of the file editor",
+    "en_US": "Contents of {file}",
+    "es_ES": "Contenido de {file}",
+  },
+  "file-editor-save": {
+    "__desc__": "Button that saves the file (not a commit)",
+    "en_US": "Save",
+    "es_ES": "Guardar",
+  },
+  "file-editor-cancel": {
+    "__desc__": "Button that closes the file editor without saving",
+    "en_US": "Cancel",
+    "es_ES": "Cancelar",
+  },
+  "syntax-bar-commands": {
+    "__desc__": "Button that opens the command catalog",
+    "en_US": "Commands",
+    "es_ES": "Comandos",
+  },
+  "syntax-bar-close": {
+    "__desc__": "Button that closes the command catalog",
+    "en_US": "Close",
+    "es_ES": "Cerrar",
+  },
+  "syntax-bar-keys": {
+    "__desc__": "Keyboard hint under the prompt",
+    "en_US": "Tab: complete · ↑↓: history",
+    "es_ES": "Tab: completar · ↑↓: historial",
+  },
+  "syntax-bar-suggestions": {
+    "__desc__": "Heading of the suggested commands",
+    "en_US": "For this exercise",
+    "es_ES": "Para esta práctica",
+  },
+  "syntax-bar-flags": {
+    "__desc__": "Label before the options of a command",
+    "en_US": "Options",
+    "es_ES": "Opciones",
+  },
+  "syntax-bar-disabled": {
+    "__desc__": "Shown for a command disabled in this level",
+    "en_US": "Command disabled in this exercise",
+    "es_ES": "Comando deshabilitado en este ejercicio",
+  },
+  "syntax-bar-help": {
+    "__desc__": "Label of the help button",
+    "en_US": "Show help for this command",
+    "es_ES": "Ver ayuda de este comando",
+  },
+  "syntax-bar-prefill": {
+    "__desc__": "Tooltip of a command chip",
+    "en_US": "Insert into command line",
+    "es_ES": "Rellenar en la línea de comandos",
+  },
+  "syntax-bar-flag": {
+    "__desc__": "Tooltip of an option chip, followed by the option",
+    "en_US": "Append option",
+    "es_ES": "Añadir opción",
+  },
+  "command-description-diff": {
+    "__desc__": "Description of git diff",
+    "en_US": "Show the changes that are not staged yet, or the staged ones with --staged",
+    "es_ES": "Muestra los cambios que aún no has preparado o, con --staged, los preparados",
+  },
+  "command-description-stash": {
+    "__desc__": "Description of git stash",
+    "en_US": "Set your uncommitted changes aside, and bring them back later with \"git stash pop\"",
+    "es_ES": "Aparta los cambios sin confirmar para recuperarlos después con \"git stash pop\"",
+  },
+  "syntax-word-message": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "message",
+    "es_ES": "mensaje",
+  },
+  "syntax-word-name": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "name",
+    "es_ES": "nombre",
+  },
+  "syntax-word-branch": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "branch",
+    "es_ES": "rama",
+  },
+  "syntax-word-current": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "current",
+    "es_ES": "actual",
+  },
+  "syntax-word-new": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "new",
+    "es_ES": "nueva",
+  },
+  "syntax-word-new-branch": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "new-branch",
+    "es_ES": "nueva-rama",
+  },
+  "syntax-word-local-branch": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "local-branch",
+    "es_ES": "rama-local",
+  },
+  "syntax-word-new-base": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "new-base",
+    "es_ES": "nueva-base",
+  },
+  "syntax-word-from": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "from",
+    "es_ES": "desde",
+  },
+  "syntax-word-file": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "file",
+    "es_ES": "archivo",
+  },
+  "syntax-word-source": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "source",
+    "es_ES": "origen",
+  },
+  "syntax-word-destination": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "destination",
+    "es_ES": "destino",
+  },
+  "syntax-word-count": {
+    "__desc__": "Placeholder in command syntax hints; lowercase, no spaces",
+    "en_US": "count",
+    "es_ES": "cantidad",
+  },
 }

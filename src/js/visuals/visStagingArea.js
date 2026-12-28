@@ -9,6 +9,8 @@
 var GRAPHICS = require('../util/constants').GRAPHICS;
 var VisBase = require('../visuals/visBase').VisBase;
 var delay = require('../util/promise').delay;
+var intl = require('../intl');
+var getEditWord = require('../util/editCommand').getEditWord;
 
 var MARGIN = 10;
 var PANEL_WIDTH = 168;
@@ -18,13 +20,6 @@ var CHIP_HEIGHT = 24;
 var CHIP_GAP = 6;
 var ZONE_GAP = 8;
 var EMPTY_ROW_HEIGHT = 20;
-
-var ZONE_TITLES = {
-  conflict: '! Conflictos',
-  working: 'Working Directory',
-  staging: 'Staging Area',
-  stash: 'Stash'
-};
 
 function sortedPaths(paths) {
   return paths.slice().sort();
@@ -40,17 +35,17 @@ function getMesaLabels() {
   var embed = require('../util/embed');
   if (embed.isEmbedded()) {
     return {
-      conflict: '! Conflictos',
-      working: 'Tu mesa',
-      staging: 'En la próxima foto',
-      stash: 'Cajón',
-      empty: 'sin cambios',
-      emptyStaging: 'nada todavía',
+      conflict: intl.str('mesa-conflicts'),
+      working: intl.str('mesa-working'),
+      staging: intl.str('mesa-staging'),
+      stash: intl.str('mesa-stash'),
+      empty: intl.str('mesa-empty'),
+      emptyStaging: intl.str('mesa-empty-staging'),
       stripStashPrefix: true,
     };
   }
   return {
-    conflict: '! Conflictos',
+    conflict: intl.str('mesa-conflicts'),
     working: 'Working Directory',
     staging: 'Staging Area',
     stash: 'Stash',
@@ -160,11 +155,11 @@ function syncEmbeddedMesaBar(gitEngine) {
         var btn = document.createElement(chip.status === 'stash' ? 'span' : 'button');
         if (chip.status !== 'stash') {
           btn.type = 'button';
-          btn.setAttribute('aria-label', 'Editar ' + (chip.file || chip.path));
+          btn.setAttribute('aria-label', intl.str('file-editor-title', { file: chip.file || chip.path }));
           btn.addEventListener('click', function() {
             if (gitEngine.isFileContentMode && gitEngine.isFileContentMode()) {
               var Main = require('../app');
-              Main.getEventBaton().trigger('commandSubmitted', 'editar ' + (chip.file || chip.path));
+              Main.getEventBaton().trigger('commandSubmitted', getEditWord() + ' ' + (chip.file || chip.path));
             }
           });
         }
@@ -389,7 +384,7 @@ class VisStagingArea extends VisBase {
         var engine = self.getGitEngine();
         if (engine && engine.isFileContentMode && engine.isFileContentMode()) {
           var Main = require('../app');
-          Main.getEventBaton().trigger('commandSubmitted', 'editar ' + chip.file);
+          Main.getEventBaton().trigger('commandSubmitted', getEditWord() + ' ' + chip.file);
         }
       };
       rect.click(openEditor);
