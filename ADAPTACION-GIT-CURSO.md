@@ -1,6 +1,6 @@
 # Adaptación y changelog del fork de LearnGitBranching para `git-curso`
 
-> Fork: `https://github.com/asiercamara/learnGitBranching.git` · Rama de integración: **`develop`** · Base `upstream/main`: `a8ff3b66` · Última PR de código: **PR #15 (`feat/quinta-ronda`)**
+> Fork: `https://github.com/asiercamara/learnGitBranching.git` · Rama de integración: **`develop`** · Base `upstream/main`: `a8ff3b66` · Última PR de código: **PR #16 (`fix/sexta-ronda`)**
 >
 > Este fork **no enviará PRs al proyecto original** (`pcottle/learnGitBranching`). Se mantiene como submódulo de `git-curso` en `vendor/learnGitBranching/` bajo licencia **MIT** (`LICENSE.md` conservado y copiado a `build/`).
 
@@ -12,7 +12,7 @@
 
 ---
 
-## 2. Changelog completo sobre `upstream/main` (`a8ff3b66..55b54a23`)
+## 2. Changelog completo sobre `upstream/main` (desde `a8ff3b66` hasta la PR #16)
 
 Todas las PRs se han mezclado contra `develop` con `--merge` (historial completo conservado) y sus ramas de origen se han eliminado tras el merge.
 
@@ -69,7 +69,7 @@ Todas las PRs se han mezclado contra `develop` con `--merge` (historial completo
 |---|---|---|---|
 | **#15** | `feat/quinta-ronda` | 1, 2, 3, 4 | **Bloque 1:** nuevo `src/js/util/embeddedStatus.js` y campos `resultado`, `codigo` (22 códigos exactos) y `deshacibles` en `lgb:orden`. **Bloque 2:** `undoBookkeeping` soporta `alwaysOnChange` + `undoCounts` para deshacer conflictos/errores que cambian el árbol sin desincronizar `gitCommandsIssued`; `editFileCommand()` guarda snapshots para deshacer `editar`; nuevo mensaje `lgb:estado` (`arbol`, `resuelto`, `deshacibles`) tras `curso:deshacer` y `curso:reiniciar`; `syncSolvedFromCurrentTree()` vuelve `resuelto` a `false` al deshacer tras resolver (y re-envía `lgb:resuelto` al volver a resolver). **Bloque 3 (Git 2.56.1):** `git add` a secas no mete nada (`Nothing specified, nothing added.`, `parametros`), `git add <archivo>` sin cambios no da error (`archivo-sin-cambios`), `git commit` mid-rebase guarda el commit (`currentCommitted`) y `rebase --continue` sigue con el resto, `git switch -c <existente>` dice `fatal: a branch named '...' already exists` (`rama-ya-existe`), `git push` en detached HEAD dice `fatal: You are not currently on a branch.` (`operacion-a-medias`), `git pull` sin tracking dice `There is no tracking information for the current branch.` (`sin-rastreo`), `validateArgBounds()` quita el `with ` sobrante en `git merge` sin args. **Bloque 4:** `editar` rechaza archivos inexistentes (`archivo-no-existe`) sin crear ni abrir modal; sin aviso `already-solved` en modo incrustado. Test `__tests__/quintaRonda.spec.js`. |
 
-### Ronda 6 — Idiomas y correcciones del motor (rama `fix/sexta-ronda`)
+### Ronda 6 — Idiomas y correcciones del motor (PR #16, `fix/sexta-ronda`)
 
 **Idiomas**
 
